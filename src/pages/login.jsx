@@ -26,6 +26,14 @@ const Login = ({ onLogin }) => {
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendFeedback, setResendFeedback] = useState(null);
+  const [forgotPasswordStep, setForgotPasswordStep] = useState(0);
+  const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
+  const [forgotPasswordCode, setForgotPasswordCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [forgotPasswordFeedback, setForgotPasswordFeedback] = useState(null);
+  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
+  const [loginNotice, setLoginNotice] = useState("");
 
   useEffect(() => {
     if (resendCooldown === 0) return undefined;
@@ -140,6 +148,92 @@ const Login = ({ onLogin }) => {
     }
   };
 
+  const openForgotPassword = () => {
+    setForgotPasswordEmail(email.trim());
+    setForgotPasswordFeedback(null);
+    setForgotPasswordStep(1);
+    setErr("");
+  };
+
+  const sendForgotPasswordCode = async () => {
+    if (!forgotPasswordEmail.trim()) {
+      setForgotPasswordFeedback({ type: "error", message: "Saisissez votre adresse e-mail." });
+      return;
+    }
+
+    setForgotPasswordLoading(true);
+    setForgotPasswordFeedback(null);
+
+    try {
+      const payload = await api.post(
+        routes.auth.forgotPassword,
+        { email: forgotPasswordEmail.trim() },
+        { requireAuth: false }
+      );
+      const message = typeof payload === "string" ? payload : payload?.message ?? payload?.data?.message;
+      setForgotPasswordFeedback({
+        type: "success",
+        message: typeof message === "string"
+          ? message
+          : "Si un compte correspond à cette adresse, un code a été envoyé.",
+      });
+      setForgotPasswordStep(2);
+    } catch (error) {
+      setForgotPasswordFeedback({
+        type: "error",
+        message: error instanceof Error ? error.message : "Impossible d’envoyer le code.",
+      });
+    } finally {
+      setForgotPasswordLoading(false);
+    }
+  };
+
+  const resetForgottenPassword = async () => {
+    if (!/^\d{6}$/.test(forgotPasswordCode)) {
+      setForgotPasswordFeedback({ type: "error", message: "Saisissez le code à 6 chiffres reçu par e-mail." });
+      return;
+    }
+    if (!newPassword) {
+      setForgotPasswordFeedback({ type: "error", message: "Saisissez votre nouveau mot de passe." });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setForgotPasswordFeedback({ type: "error", message: "Les mots de passe ne correspondent pas." });
+      return;
+    }
+
+    setForgotPasswordLoading(true);
+    setForgotPasswordFeedback(null);
+
+    try {
+      await api.post(
+        routes.auth.resetPassword,
+        {
+          email: forgotPasswordEmail.trim(),
+          code: forgotPasswordCode,
+          password: newPassword,
+          password_confirmation: confirmPassword,
+        },
+        { requireAuth: false }
+      );
+      setLoginNotice("Mot de passe réinitialisé.");
+      setEmail(forgotPasswordEmail.trim());
+      setPwd("");
+      setForgotPasswordStep(0);
+      setForgotPasswordFeedback(null);
+      setForgotPasswordCode("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      setForgotPasswordFeedback({
+        type: "error",
+        message: error instanceof Error ? error.message : "Impossible de réinitialiser le mot de passe.",
+      });
+    } finally {
+      setForgotPasswordLoading(false);
+    }
+  };
+
   return (
     <>
     <div style={{ minHeight:"100vh", background:"linear-gradient(135deg, #E0F2FE 0%, #F8FDFF 45%, #EAF7FF 100%)", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"system-ui,sans-serif", padding:20 }}>
@@ -159,12 +253,82 @@ const Login = ({ onLogin }) => {
               <div className="login-brand-caption">Plateforme de partage de dossiers médicaux</div>
             </div>
           </div>
-          {!challengeToken ? <>
+          {!challengeToken ? forgotPasswordStep === 0 ? <>
             <h2 className="login-form-title">Connexion à votre compte professionnel</h2>
             <Input label="Email" type="email" autoComplete="username" placeholder="nom@etablissement.com" value={email} onChange={e=>setEmail(e.target.value)} />
             <Input label="Mot de passe" name="password" type="password" autoComplete="current-password" placeholder="••••••••" value={pwd} onChange={e=>setPwd(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()} />
+            <div style={{ margin:"-8px 0 16px", textAlign:"right" }}>
+              <button
+                type="button"
+                onClick={openForgotPassword}
+                style={{ padding:0, border:0, background:"none", color:ROLE_COLOR.medecin.a, fontSize:12, fontWeight:700, cursor:"pointer" }}
+              >
+                Mot de passe oublié ?
+              </button>
+            </div>
+            {loginNotice && <Alert type="success">{loginNotice}</Alert>}
             {err && <Alert type="error">{err}</Alert>}
             <Btn full onClick={submit} disabled={loading} color={ROLE_COLOR.medecin.a}>{loading?"Connexion…":<>Se connecter <Icon name="arrowRight" color="#FFF" /></>}</Btn>
+          </> : <>
+            <h2 className="login-form-title">{forgotPasswordStep === 1 ? "Mot de passe oublié" : "Réinitialiser le mot de passe"}</h2>
+            {forgotPasswordStep === 1 ? <>
+              <Input
+                label="Email"
+                type="email"
+                autoComplete="email"
+                placeholder="nom@etablissement.com"
+                value={forgotPasswordEmail}
+                onChange={event=>setForgotPasswordEmail(event.target.value)}
+                onKeyDown={event=>event.key==="Enter"&&sendForgotPasswordCode()}
+              />
+              {forgotPasswordFeedback && <Alert type={forgotPasswordFeedback.type}>{forgotPasswordFeedback.message}</Alert>}
+              <Btn full onClick={sendForgotPasswordCode} disabled={forgotPasswordLoading} color={ROLE_COLOR.medecin.a}>
+                {forgotPasswordLoading ? "Envoi…" : "Envoyer le code"}
+              </Btn>
+              <div style={{ marginTop:10 }}>
+                <Btn full variant="ghost" disabled={forgotPasswordLoading} onClick={()=>setForgotPasswordStep(0)}>
+                  <Icon name="arrowLeft" /> Retour à la connexion
+                </Btn>
+              </div>
+            </> : <>
+              <p style={{ margin:"-8px 0 18px", fontSize:13, lineHeight:1.6, color:"#475569" }}>
+                Saisissez le code envoyé à <strong>{forgotPasswordEmail}</strong>, puis choisissez un nouveau mot de passe.
+              </p>
+              <Input
+                label="Code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                maxLength={6}
+                value={forgotPasswordCode}
+                onChange={event=>setForgotPasswordCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+              <Input
+                label="Nouveau mot de passe"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={event=>setNewPassword(event.target.value)}
+              />
+              <Input
+                label="Confirmer le mot de passe"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={event=>setConfirmPassword(event.target.value)}
+                onKeyDown={event=>event.key==="Enter"&&resetForgottenPassword()}
+              />
+              {forgotPasswordFeedback && <Alert type={forgotPasswordFeedback.type}>{forgotPasswordFeedback.message}</Alert>}
+              <Btn full onClick={resetForgottenPassword} disabled={forgotPasswordLoading} color={ROLE_COLOR.medecin.a}>
+                {forgotPasswordLoading ? "Réinitialisation…" : "Réinitialiser"}
+              </Btn>
+              <div style={{ marginTop:10 }}>
+                <Btn full variant="ghost" disabled={forgotPasswordLoading} onClick={()=>{setForgotPasswordStep(1);setForgotPasswordFeedback(null);}}>
+                  <Icon name="arrowLeft" /> Modifier l’adresse e-mail
+                </Btn>
+              </div>
+            </>}
           </> : <>
             <h2 className="login-form-title">Confirmez votre identité</h2>
             <p style={{ margin:"-8px 0 18px", fontSize:13, lineHeight:1.6, color:"#475569" }}>

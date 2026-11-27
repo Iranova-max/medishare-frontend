@@ -94,6 +94,8 @@ export const routes = {
     login: "/auth/login",
     verifyLogin: "/auth/verify-login",
     resendLoginCode: "/auth/resend-login-code",
+    forgotPassword: "/auth/forgot-password",
+    resetPassword: "/auth/reset-password",
     logout: "/auth/logout",
   },
   etablissements: "/etablissements",
