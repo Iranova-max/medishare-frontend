@@ -93,6 +93,7 @@ export const routes = {
   auth: {
     login: "/auth/login",
     verifyLogin: "/auth/verify-login",
+    resendLoginCode: "/auth/resend-login-code",
     logout: "/auth/logout",
   },
   etablissements: "/etablissements",

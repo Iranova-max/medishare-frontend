@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../services/api";
 import { Btn, Input, Alert } from "../components/UI";
 import Icon from "../components/icons";
@@ -24,6 +24,18 @@ const Login = ({ onLogin }) => {
   const [verificationEmail, setVerificationEmail] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendFeedback, setResendFeedback] = useState(null);
+
+  useEffect(() => {
+    if (resendCooldown === 0) return undefined;
+
+    const timeout = window.setTimeout(() => {
+      setResendCooldown(seconds => Math.max(seconds - 1, 0));
+    }, 1000);
+
+    return () => window.clearTimeout(timeout);
+  }, [resendCooldown]);
 
   const finishLogin = (payload) => {
     const account = payload?.user;
@@ -104,6 +116,30 @@ const Login = ({ onLogin }) => {
     }
   };
 
+  const resendLoginCode = async () => {
+    setResendCooldown(30);
+    setResendFeedback(null);
+    setErr("");
+
+    try {
+      const payload = await api.post(
+        routes.auth.resendLoginCode,
+        { challenge_token: challengeToken },
+        { requireAuth: false }
+      );
+      const message = typeof payload === "string" ? payload : payload?.message;
+      setResendFeedback({
+        type: "success",
+        message: typeof message === "string" ? message : "Un nouveau code a été envoyé.",
+      });
+    } catch (error) {
+      setResendFeedback({
+        type: "error",
+        message: error instanceof Error ? error.message : "Impossible de renvoyer le code.",
+      });
+    }
+  };
+
   return (
     <>
     <div style={{ minHeight:"100vh", background:"linear-gradient(135deg, #E0F2FE 0%, #F8FDFF 45%, #EAF7FF 100%)", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"system-ui,sans-serif", padding:20 }}>
@@ -146,9 +182,20 @@ const Login = ({ onLogin }) => {
               onKeyDown={event=>event.key==="Enter"&&verifyIdentity()}
             />
             {err && <Alert type="error">{err}</Alert>}
+            {resendFeedback && <Alert type={resendFeedback.type}>{resendFeedback.message}</Alert>}
+            <div style={{ marginBottom:14 }}>
+              <Btn
+                full
+                variant="ghost"
+                disabled={loading || resendCooldown > 0}
+                onClick={resendLoginCode}
+              >
+                {resendCooldown > 0 ? `Renvoyer dans ${resendCooldown}s...` : "Renvoyer le code"}
+              </Btn>
+            </div>
             <Btn full onClick={verifyIdentity} disabled={loading} color={ROLE_COLOR.medecin.a}>{loading?"Vérification…":<>Confirmer et se connecter <Icon name="check" color="#FFF" /></>}</Btn>
             <div style={{ marginTop:10 }}>
-              <Btn full variant="ghost" disabled={loading} onClick={()=>{setChallengeToken("");setVerificationCode("");setVerificationEmail("");setErr("");}}>
+              <Btn full variant="ghost" disabled={loading} onClick={()=>{setChallengeToken("");setVerificationCode("");setVerificationEmail("");setErr("");setResendFeedback(null);setResendCooldown(0);}}>
                 <Icon name="arrowLeft" /> Retour à la connexion
               </Btn>
             </div>
