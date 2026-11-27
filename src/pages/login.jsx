@@ -242,7 +242,7 @@ const Login = ({ onLogin }) => {
           <img className="login-hero-image" src="/image/login-hero.jpeg" alt="" />
           <div className="login-hero-copy">
             <div className="login-hero-title-row">
-              <span className="login-hero-logo-mark"><img src="/image/medishare.jpeg" alt="" /></span>
+              <span className="login-hero-logo-mark"><img src="/favicon.png" alt="" /></span>
               <h1>MediShare</h1>
             </div>
             <p className="login-hero-subtitle">Plateforme de partage de dossiers médicaux</p>
