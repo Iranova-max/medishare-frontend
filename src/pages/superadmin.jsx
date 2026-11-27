@@ -75,7 +75,7 @@ const AuditJournal = () => {
 
   return (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:16, marginBottom:20 }}>
+      <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:16, marginBottom:20 }}>
         <div>
           <h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Journal d’audit</h2>
           <p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>Suivi des actions réalisées sur la plateforme · {pagination.total} événements</p>
@@ -120,7 +120,7 @@ const AuditJournal = () => {
         )}
         {!loading && entries.length > 0 && (
           <>
-            <div style={{ overflowX:"auto" }}>
+            <div className="table-scroll" style={{ overflowX:"auto" }}>
               <table style={{ width:"100%", borderCollapse:"collapse" }}>
                 <thead>
                   <tr>{["Date et heure","Acteur","Action","Élément concerné","Adresse IP"].map(label=><Th key={label} c={label} />)}</tr>
@@ -278,7 +278,7 @@ const SuperAdmin = ({ user, onLogout }) => {
     <Layout role="super_admin" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
       {page==="etablissements" && (
         <div>
-          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+          <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
             <div><h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Établissements de santé</h2><p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{etabs.length} établissements enregistrés</p></div>
             <Btn color={col.a} onClick={()=>{
               setEditingEtab(null);
@@ -297,7 +297,7 @@ const SuperAdmin = ({ user, onLogout }) => {
           </Grid4>
           {!etabsLoading && !etabsError && etabs.length===0
             ? <Card><p style={{ textAlign:"center", color:D.mid }}>Aucun établissement enregistré.</p></Card>
-            : <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:14 }}>
+            : <div className="responsive-grid-2" style={{ display:"grid", gap:14 }}>
             {etabs.map(e=>(
               <Card key={e.id} style={{ marginBottom:0 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", marginBottom:12 }}>
@@ -362,7 +362,7 @@ const SuperAdmin = ({ user, onLogout }) => {
       )}
       {page==="utilisateurs" && (
         <div>
-          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+          <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
             <div><h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Comptes utilisateurs</h2><p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{users.length} comptes enregistrés</p></div>
             <Btn color={col.a} onClick={()=>setShowUser(true)}><Icon name="plus" /> Nouveau compte</Btn>
           </div>
@@ -370,7 +370,7 @@ const SuperAdmin = ({ user, onLogout }) => {
             {usersError && <p role="alert" style={{ color:D.red, margin:"0 0 12px" }}>Impossible de synchroniser les comptes avec le serveur : {usersError}</p>}
             {usersLoading && <p role="status" style={{ color:D.mid }}>Chargement des comptes…</p>}
             {!usersLoading && !usersError && users.length===0 && <p style={{ textAlign:"center", color:D.mid, padding:20 }}>Aucun compte utilisateur enregistré.</p>}
-            <table style={{ width:"100%", borderCollapse:"collapse" }}>
+            <div className="table-scroll"><table style={{ width:"100%", borderCollapse:"collapse" }}>
               <thead><tr>{["Nom","Email","Rôle","Établissement","Statut","Actions"].map(c=><Th key={c} c={c} />)}</tr></thead>
               <tbody>
                 {users.map(u=>(
@@ -408,7 +408,7 @@ const SuperAdmin = ({ user, onLogout }) => {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </Card>
           <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Modifier le compte utilisateur" accent={col.a}>
             <Grid2>

@@ -71,7 +71,7 @@ const PageNotifications = ({ accent }) => {
 
   return (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+      <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <div>
           <h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Notifications</h2>
           <p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{unreadCount} non lue(s)</p>

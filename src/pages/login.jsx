@@ -261,7 +261,7 @@ const Login = ({ onLogin }) => {
               <button
                 type="button"
                 onClick={openForgotPassword}
-                style={{ padding:0, border:0, background:"none", color:ROLE_COLOR.medecin.a, fontSize:12, fontWeight:700, cursor:"pointer" }}
+                style={{ minHeight:44, padding:"8px 0", border:0, background:"none", color:ROLE_COLOR.medecin.a, fontSize:12, fontWeight:700, cursor:"pointer" }}
               >
                 Mot de passe oublié ?
               </button>

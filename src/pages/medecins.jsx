@@ -244,7 +244,7 @@ const Medecin = ({ user, onLogout }) => {
   const Dashboard = () => (
     <div>
       <div style={{ marginBottom:22 }}>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+        <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
           <div>
             <h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Bonjour, {user.nom || user.name}</h2>
             <p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{user.etab || user.etablissement?.nom}</p>
@@ -281,7 +281,7 @@ const Medecin = ({ user, onLogout }) => {
         </Card>
       )}
 
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+      <div className="responsive-grid-2" style={{ display:"grid", gap:16 }}>
         <Card>
           <CardTitle><Icon name="users" /> Derniers patients</CardTitle>
           {patientsError && <p role="alert" style={{ color:D.red }}>{patientsError}</p>}
@@ -328,7 +328,7 @@ const Medecin = ({ user, onLogout }) => {
   // ── PATIENTS & DOSSIERS ──
   const PagePatients = () => (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+      <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <div>
           <h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>{patientActif ? "Dossier médical du patient" : "Patients & Dossiers médicaux"}</h2>
           <p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{patientActif ? patientActif.nom : `${patients.length} patients enregistrés`}</p>
@@ -378,9 +378,9 @@ const Medecin = ({ user, onLogout }) => {
             </div>
             {isOpen && (
               <div style={{ marginTop:18, borderTop:`1.5px solid ${D.bg}`, paddingTop:18 }}>
-                <div style={{ display:"flex", gap:4, marginBottom:16, background:D.bg, padding:4, borderRadius:8, width:"fit-content" }}>
+                <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:16, background:D.bg, padding:4, borderRadius:8, width:"fit-content", maxWidth:"100%" }}>
                   {[{id:"consultations",l:"Consultations",icon:"file"},{id:"ordonnances",l:"Ordonnances",icon:"prescription"},{id:"examens",l:"Examens",icon:"lab"}].map(o=>(
-                    <button key={o.id} onClick={()=>setOngletDossier(o.id)} style={{ padding:"7px 16px", borderRadius:6, border:"none", cursor:"pointer", fontSize:12, fontWeight:700, background:ongletDossier===o.id?col.a:"transparent", color:ongletDossier===o.id?"#FFF":D.mid }}>
+                    <button key={o.id} onClick={()=>setOngletDossier(o.id)} style={{ minHeight:44, padding:"7px 16px", borderRadius:6, border:"none", cursor:"pointer", fontSize:12, fontWeight:700, background:ongletDossier===o.id?col.a:"transparent", color:ongletDossier===o.id?"#FFF":D.mid }}>
                       <><Icon name={o.icon} size={14} /> {o.l}</>
                     </button>
                   ))}
@@ -397,7 +397,7 @@ const Medecin = ({ user, onLogout }) => {
                             <Badge label={<><Icon name="calendar" size={13} /> {formatDateLabel(c.date)}</>} color={col.a} bg={`${col.a}18`} />
                             <span style={{ fontSize:11, color:D.subtle }}>{c.medecin}</span>
                           </div>
-                          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12 }}>
+                          <div className="responsive-grid-3">
                             {[{l:"Motif",v:c.motif},{l:"Diagnostic",v:c.diagnostic},{l:"Traitement",v:c.traitement}].map((x,i)=>(
                               <div key={i}><div style={{ fontSize:10, fontWeight:800, color:D.subtle, marginBottom:3 }}>{x.l.toUpperCase()}</div><div style={{ fontSize:12, color:D.slate }}>{x.v}</div></div>
                             ))}
@@ -459,7 +459,7 @@ const Medecin = ({ user, onLogout }) => {
   // ── DEMANDES REÇUES ──
   const PageDemandesRecues = () => (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+      <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <div>
           <h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Demandes d'accès reçues</h2>
           <p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>Médecins extérieurs souhaitant accéder aux dossiers de vos patients</p>
@@ -509,14 +509,14 @@ const Medecin = ({ user, onLogout }) => {
   // ── DEMANDES ENVOYÉES ──
   const PageDemandesEnvoyees = () => (
     <div>
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+      <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <div>
           <h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Mes demandes d'accès</h2>
           <p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>Demandes envoyées vers d'autres établissements</p>
         </div>
         <Btn color={col.a} onClick={()=>setShowEnvoyerDemande(true)}><Icon name="send" /> Nouvelle demande</Btn>
       </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:14, marginBottom:20 }}>
+      <div className="responsive-grid-3" style={{ marginBottom:20 }}>
         {[
           {l:"En attente",v:envoyees.filter(d=>d.statut==="en_attente").length,c:"#92400E",bg:"#FEF3C7"},
           {l:"Accordées", v:envoyees.filter(d=>d.statut==="accordee").length,  c:D.green,  bg:D.greenL },
@@ -532,7 +532,7 @@ const Medecin = ({ user, onLogout }) => {
       {demandesEnvoyeesError && <p role="alert" style={{ color:D.red }}>Impossible de charger les demandes envoyées : {demandesEnvoyeesError}</p>}
       {!demandesEnvoyeesLoading && !demandesEnvoyeesError && envoyees.length===0 ? <Card><EmptyState icon="send" text="Aucune demande envoyée" action="Envoyer une demande" onAction={()=>setShowEnvoyerDemande(true)} /></Card> : !demandesEnvoyeesLoading && !demandesEnvoyeesError && (
         <Card>
-          <table style={{ width:"100%", borderCollapse:"collapse" }}>
+          <div className="table-scroll"><table style={{ width:"100%", borderCollapse:"collapse" }}>
             <thead><tr>{["Établissement cible","Dossier","Patient","Niveau","Date","Statut","Action"].map(c=><Th key={c} c={c} />)}</tr></thead>
             <tbody>
               {envoyees.map(d=>(
@@ -552,7 +552,7 @@ const Medecin = ({ user, onLogout }) => {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </Card>
       )}
     </div>
@@ -853,7 +853,7 @@ const Medecin = ({ user, onLogout }) => {
           <Alert type="success">Accès accordé · Lecture seule · Jusqu’à révocation</Alert>
           <div style={{ background:`linear-gradient(135deg,${D.slate},#0B3352)`, borderRadius:10, padding:"16px 20px", color:"#FFF", marginBottom:18 }}>
             <div style={{ fontSize:10, opacity:0.6, marginBottom:8, letterSpacing:1 }}>DOSSIER EXTERNE — {dossierActif.niveau==="lecture"?"LECTURE SEULE":"ACCÈS COMPLET"}</div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:14 }}>
+            <div className="responsive-grid-2" style={{ display:"grid", gap:14 }}>
               {[{l:"Patient",v:dossierActif.patient},{l:"N° Dossier",v:dossierActif.numero},{l:"Établissement",v:dossierActif.etab},{l:"Niveau d'accès",v:dossierActif.niveau}].map((x,i)=>(
                 <div key={i}><div style={{ fontSize:10, opacity:0.6, marginBottom:3 }}>{x.l}</div><div style={{ fontSize:13, fontWeight:700 }}>{x.v}</div></div>
               ))}

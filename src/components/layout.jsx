@@ -6,6 +6,7 @@ import { api, routes } from "../services/api";
 const Layout = ({ role, user, nav, page, setPage, onLogout, children }) => {
   const [unread, setUnread] = useState(0);
   const [unreadError, setUnreadError] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const col = ROLE_COLOR[role]||ROLE_COLOR.medecin;
 
   useEffect(() => {
@@ -32,9 +33,21 @@ const Layout = ({ role, user, nav, page, setPage, onLogout, children }) => {
       window.removeEventListener("medishare:notifications-updated", loadUnread);
     };
   }, [page]);
+
+  const navigate = id => {
+    setPage(id);
+    setMenuOpen(false);
+  };
+
   return (
-    <div style={{ display:"flex", minHeight:"100vh", fontFamily:"system-ui,-apple-system,sans-serif", background:D.bg }}>
-      <div style={{ width:224, background:"linear-gradient(180deg, "+col.p+", #0A6FB8)", display:"flex", flexDirection:"column", position:"fixed", top:0, left:0, height:"100vh", zIndex:100, boxShadow:"0 20px 40px rgba(14, 165, 233, 0.12)" }}>
+    <div className="app-shell" style={{ display:"flex", minHeight:"100vh", fontFamily:"system-ui,-apple-system,sans-serif", background:D.bg }}>
+      <button
+        className={`app-drawer-backdrop${menuOpen?" is-open":""}`}
+        type="button"
+        aria-label="Fermer le menu"
+        onClick={()=>setMenuOpen(false)}
+      />
+      <aside className={`app-sidebar${menuOpen?" is-open":""}`} style={{ background:"linear-gradient(180deg, "+col.p+", #0A6FB8)" }}>
         <div style={{ padding:"20px 18px 16px", borderBottom:"1px solid rgba(255,255,255,0.12)" }}>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
             <div style={{ width:36, height:36, borderRadius:9, background:"#FFF", display:"flex", alignItems:"center", justifyContent:"center", boxShadow:"0 8px 18px rgba(56, 189, 248, 0.28)" }}>
@@ -51,14 +64,20 @@ const Layout = ({ role, user, nav, page, setPage, onLogout, children }) => {
             const active = page===item.id;
             const iconName = typeof item.icon === "string" ? item.icon : "hospital";
             return (
-              <div key={item.id} onClick={()=>setPage(item.id)} style={{ display:"flex", alignItems:"center", gap:11, padding:"11px 18px", cursor:"pointer", color:active?"#FFF":"rgba(255,255,255,0.7)", background:active?"rgba(255,255,255,0.15)":"transparent", borderLeft:active?`3px solid ${col.a}`:"3px solid transparent", fontSize:13, fontWeight:active?700:400, transition:"all 0.2s ease", userSelect:"none", boxShadow:active?"inset 0 0 0 1px rgba(255,255,255,0.06)":"none" }}>
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={()=>navigate(item.id)}
+                style={{ width:"100%", minHeight:44, display:"flex", alignItems:"center", gap:11, padding:"11px 18px", cursor:"pointer", color:active?"#FFF":"rgba(255,255,255,0.7)", background:active?"rgba(255,255,255,0.15)":"transparent", border:"none", borderLeft:active?`3px solid ${col.a}`:"3px solid transparent", fontSize:13, fontWeight:active?700:400, textAlign:"left", transition:"all 0.2s ease", userSelect:"none", boxShadow:active?"inset 0 0 0 1px rgba(255,255,255,0.06)":"none" }}
+              >
                 <Icon name={iconName} size={16} color="#7DD3FC" />
                 <span style={{ flex:1 }}>{item.label}</span>
                 {item.id==="notifications" && unread>0 && (
                   <span style={{ background:D.sky, color:"#FFF", borderRadius:10, padding:"1px 7px", fontSize:10, fontWeight:800 }}>{unread}</span>
                 )}
                 {item.badge && <span style={{ background:item.badgeColor||D.sky, color:"#FFF", borderRadius:10, padding:"1px 7px", fontSize:10, fontWeight:800 }}>{item.badge}</span>}
-              </div>
+              </button>
             );
           })}
           {unreadError && <div role="alert" style={{ color:"#FECACA", fontSize:11, padding:"8px 18px" }}>Erreur notifications : {unreadError}</div>}
@@ -71,18 +90,30 @@ const Layout = ({ role, user, nav, page, setPage, onLogout, children }) => {
               <div style={{ color:"rgba(255,255,255,0.45)", fontSize:10, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{user.etab}</div>
             </div>
           </div>
-          <button className="ui-utility-button" onClick={onLogout} style={{ width:"100%", background:"rgba(255,255,255,0.1)", color:"rgba(255,255,255,0.75)", border:"none", borderRadius:6, padding:"7px 0", fontSize:12, cursor:"pointer", fontWeight:600 }}>Déconnexion</button>
+          <button className="ui-utility-button" onClick={onLogout} style={{ width:"100%", minHeight:44, background:"rgba(255,255,255,0.1)", color:"rgba(255,255,255,0.75)", border:"none", borderRadius:6, padding:"7px 0", fontSize:12, cursor:"pointer", fontWeight:600 }}>Déconnexion</button>
         </div>
-      </div>
-      <div style={{ marginLeft:224, flex:1 }}>
-        <div style={{ background:D.white, padding:"13px 28px", display:"flex", alignItems:"center", justifyContent:"space-between", borderBottom:`1.5px solid ${D.border}`, position:"sticky", top:0, zIndex:90 }}>
-          <div style={{ fontSize:16, fontWeight:800, color:D.slate }}>{nav.find(n=>n.id===page)?.label}</div>
-          <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-            <span style={{ fontSize:12, color:D.subtle }}>{user.etab}</span>
-            <div style={{ width:32, height:32, borderRadius:"50%", background:col.a, color:"#FFF", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800 }}>{user.nom?.charAt(0)}</div>
+      </aside>
+      <div className="app-main">
+        <header className="app-header">
+          <button
+            className="app-menu-toggle"
+            type="button"
+            aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={menuOpen}
+            onClick={()=>setMenuOpen(open=>!open)}
+          >
+            <span className="app-menu-toggle-bars" />
+          </button>
+          <div className="app-header-page">
+            <span className="app-header-brand">MediShare</span>
+            <span>{nav.find(n=>n.id===page)?.label}</span>
           </div>
-        </div>
-        <div style={{ padding:28 }}>{children}</div>
+          <div className="app-header-account">
+            <span className="app-header-establishment">{user.etab}</span>
+            <div style={{ width:32, height:32, borderRadius:"50%", background:col.a, color:"#FFF", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, flexShrink:0 }}>{user.nom?.charAt(0)}</div>
+          </div>
+        </header>
+        <main className="app-content">{children}</main>
       </div>
     </div>
   );

@@ -93,7 +93,7 @@ const Admin = ({ user, onLogout }) => {
     <Layout role="admin" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
       {page==="comptes" && (
         <div>
-          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+          <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
             <div><h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Comptes professionnels</h2><p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{etablissementNom} — {comptes.length} professionnels</p></div>
             <Btn color={col.a} onClick={()=>{setEditingAccount(null);setFormProf({ nom:"", email:"", role:"medecin", password:"" });setFormError("");setShowForm(true);}}><Icon name="plus" /> Nouveau professionnel</Btn>
           </div>
@@ -107,7 +107,7 @@ const Admin = ({ user, onLogout }) => {
           </Grid4>
           {!comptesLoading && !comptesError && comptes.length===0
             ? <Card><EmptyState icon="users" text="Aucun professionnel enregistré dans cet établissement." action="Créer un compte" onAction={()=>{setEditingAccount(null);setFormError("");setShowForm(true);}} /></Card>
-            : <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:14 }}>
+            : <div className="responsive-grid-2" style={{ display:"grid", gap:14 }}>
             {comptes.map(c=>(
               <Card key={c.id} style={{ marginBottom:0 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", marginBottom:14 }}>
@@ -200,7 +200,7 @@ const Admin = ({ user, onLogout }) => {
           <Card>
             {!auditLoading && !auditError && auditEntries.length===0
               ? <EmptyState icon="audit" text="Aucune action enregistrée." />
-              : <div style={{ overflowX:"auto" }}>
+              : <div className="table-scroll" style={{ overflowX:"auto" }}>
                   <table style={{ width:"100%", borderCollapse:"collapse" }}>
                     <thead><tr>{["Date & heure","Action","Utilisateur","Élément","IP"].map(c=><Th key={c} c={c} />)}</tr></thead>
                     <tbody>{auditEntries.map(log=>(
