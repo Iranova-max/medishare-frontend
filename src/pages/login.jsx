@@ -238,21 +238,18 @@ const Login = ({ onLogin }) => {
     <>
     <div style={{ minHeight:"100vh", background:"linear-gradient(135deg, #E0F2FE 0%, #F8FDFF 45%, #EAF7FF 100%)", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"system-ui,sans-serif", padding:20 }}>
       <div className="login-card">
-        <section className="login-illustration" aria-label="Bienvenue sur MediShare">
-          <div>
-            <h1>La santé connectée,<br />au service de chacun</h1>
-            <p>Un espace sécurisé pour mieux coordonner les soins et partager les dossiers médicaux.</p>
+        <section className="login-illustration" aria-label="MediShare, plateforme de partage de dossiers médicaux">
+          <img className="login-hero-image" src="/image/login-hero.jpeg" alt="" />
+          <div className="login-hero-copy">
+            <div className="login-hero-title-row">
+              <span className="login-hero-logo-mark"><img src="/image/medishare.jpeg" alt="" /></span>
+              <h1>MediShare</h1>
+            </div>
+            <p className="login-hero-subtitle">Plateforme de partage de dossiers médicaux</p>
+            <p className="login-hero-description">La santé connectée, au service de chacun. Un espace sécurisé pour mieux coordonner les soins et partager les dossiers médicaux.</p>
           </div>
-          <img className="login-doctor-image" src="/doctor-stethoscope.svg" alt="Illustration d’un médecin portant une blouse et un stéthoscope" />
         </section>
         <section className="login-form-panel">
-          <div className="login-brand">
-            <div className="login-brand-mark"><Icon name="hospital" size={23} color="#7DD3FC" /></div>
-            <div>
-              <div className="login-brand-name">MediShare</div>
-              <div className="login-brand-caption">Plateforme de partage de dossiers médicaux</div>
-            </div>
-          </div>
           {!challengeToken ? forgotPasswordStep === 0 ? <>
             <h2 className="login-form-title">Connexion à votre compte professionnel</h2>
             <Input label="Email" type="email" autoComplete="username" placeholder="nom@etablissement.com" value={email} onChange={e=>setEmail(e.target.value)} />
