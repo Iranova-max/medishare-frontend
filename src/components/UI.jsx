@@ -6,7 +6,7 @@ const Badge = ({ label, color=D.mid, bg=D.bg }) => (
   <span style={{ padding:"3px 10px", borderRadius:20, fontSize:11, fontWeight:700, color, background:bg, display:"inline-block", whiteSpace:"nowrap" }}>{label}</span>
 );
 const StatusBadge = ({ s }) => {
-  const m = { en_attente:{l:"En attente",c:D.skyDark,bg:D.skySoft}, accordee:{l:"Accordée",c:D.green,bg:D.greenL}, refusee:{l:"Refusée",c:D.red,bg:D.redL}, revoquee:{l:"Révoquée",c:D.mid,bg:D.bg}, actif:{l:"Actif",c:D.green,bg:D.greenL}, inactif:{l:"Inactif",c:D.red,bg:D.redL} };
+  const m = { en_attente:{l:"En attente",c:D.skyDark,bg:D.skySoft}, accordee:{l:"Accordée",c:D.green,bg:D.greenL}, refusee:{l:"Refusée",c:D.red,bg:D.redL}, revoquee:{l:"Révoquée",c:D.mid,bg:D.bg}, expiree:{l:"Expiré",c:D.subtle,bg:D.bg}, actif:{l:"Actif",c:D.green,bg:D.greenL}, inactif:{l:"Inactif",c:D.red,bg:D.redL} };
   const x = m[s]||m.en_attente;
   return <Badge label={x.l} color={x.c} bg={x.bg} />;
 };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { D } from "../constants/design";
 import Icon from "../components/icons";
-import { Btn } from "../components/UI";
+import { Badge, Btn } from "../components/UI";
 import { api, routes } from "../services/api";
 
 const CONFIG = {
@@ -82,12 +82,16 @@ const PageNotifications = ({ accent }) => {
       {loading && <p role="status" style={{ color:D.mid }}>Chargement des notifications…</p>}
       {!loading && !error && notifications.length === 0 && <p style={{ textAlign:"center", color:D.mid, padding:24 }}>Aucune notification.</p>}
       {notifications.map(notification => {
-        const config = CONFIG[notification.type] || CONFIG.info;
+        const isEmergency = notification.titre?.toLocaleLowerCase("fr").includes("urgence");
+        const config = isEmergency
+          ? { icon:"warning", color:"#B91C1C", bg:"#FEE2E2" }
+          : CONFIG[notification.type] || CONFIG.info;
         return (
-          <div key={notification.id} onClick={()=>markRead(notification)} style={{ background:D.white, borderRadius:10, padding:"14px 18px", marginBottom:10, display:"flex", gap:14, alignItems:"flex-start", opacity:notification.lu?0.6:1, borderLeft:notification.lu?"none":`3px solid ${accent||D.teal}`, cursor:notification.lu?"default":"pointer", boxShadow:"0 1px 3px rgba(28,43,58,0.06)" }}>
+          <div key={notification.id} onClick={()=>markRead(notification)} style={{ background:isEmergency?"#FFF7F7":D.white, borderRadius:10, padding:"14px 18px", marginBottom:10, display:"flex", gap:14, alignItems:"flex-start", opacity:notification.lu?0.6:1, borderLeft:`3px solid ${isEmergency?"#B91C1C":notification.lu?"transparent":accent||D.teal}`, cursor:notification.lu?"default":"pointer", boxShadow:"0 1px 3px rgba(28,43,58,0.06)" }}>
             <div style={{ width:38, height:38, borderRadius:9, background:config.bg, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}><Icon name={config.icon} size={16} color={config.color} /></div>
             <div style={{ flex:1 }}>
-              {notification.titre && <div style={{ fontSize:14, fontWeight:750, color:D.slate, marginBottom:3 }}>{notification.titre}</div>}
+              {notification.titre && <div style={{ fontSize:14, fontWeight:750, color:D.slate, marginBottom:5 }}>{notification.titre}</div>}
+              {isEmergency && <div style={{ marginBottom:6 }}><Badge label="Accès d'urgence" color="#B91C1C" bg="#FEE2E2" /></div>}
               <div style={{ fontSize:13, color:D.slate, lineHeight:1.5 }}>{notification.message}</div>
               <div style={{ fontSize:11, color:D.subtle, marginTop:4 }}>{formatDate(notification.created_at)}</div>
             </div>

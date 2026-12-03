@@ -106,6 +106,7 @@ export const routes = {
   examens: "/examens",
   demandes: "/demandes",
   recherchePatientExterne: "/demandes/recherche-patient-externe",
+  accesUrgence: "/demandes/acces-urgence",
   accessRequests: "/access-requests",
   notifications: "/notifications",
   audit: "/audit",
@@ -170,31 +171,44 @@ export const normalizeAccessRequests = (payload) => {
     throw new Error("La réponse de l’API ne contient pas de liste de demandes d’accès.");
   }
 
-  return requests.map(request => ({
-    ...request,
-    patient: [request.patient?.nom, request.patient?.prenom].filter(Boolean).join(" ")
-      || request.patient?.initiales
-      || "",
-    patientRecord: request.patient ? {
-      ...request.patient,
-      consultations: Array.isArray(request.patient.consultations)
-        ? normalizeConsultations(request.patient.consultations)
-        : [],
-      ordonnances: Array.isArray(request.patient.ordonnances) ? request.patient.ordonnances : [],
-      examens: Array.isArray(request.patient.examens) ? request.patient.examens : [],
-    } : null,
-    dossier: request.patient?.numero_dossier ?? request.dossier?.numero ?? "",
-    demandeur: request.demandeur?.name ?? "",
-    demandeurEtablissement: request.demandeur?.etablissement?.nom ?? "",
-    etablissement: request.medecin_cible?.etablissement?.nom
-      ?? request.demandeur?.etablissement?.nom
-      ?? "",
-    medecinCible: request.medecin_cible ?? null,
-    niveau: "lecture",
-    motif: request.message ?? "",
-    date: request.created_at ?? "",
-    statut: request.statut === "acceptee" ? "accordee" : request.statut === "revoquee" ? "revoquee" : request.statut,
-  }));
+  return requests.map(request => {
+    const expiresAt = request.expires_at ?? null;
+    const isEmergency = request.type_acces === "urgence";
+    const expiresAtTime = expiresAt ? Date.parse(expiresAt) : NaN;
+    const isExpired = isEmergency && (!Number.isFinite(expiresAtTime) || expiresAtTime <= Date.now());
+
+    return {
+      ...request,
+      isEmergency,
+      expiresAt,
+      patient: isExpired
+        ? request.patient?.initiales ?? ""
+        : [request.patient?.nom, request.patient?.prenom].filter(Boolean).join(" ")
+          || request.patient?.initiales
+          || "",
+      patientRecord: request.patient && !isExpired ? {
+        ...request.patient,
+        dossiers: Array.isArray(request.patient.dossiers) ? request.patient.dossiers : [],
+        consultations: Array.isArray(request.patient.consultations)
+          ? normalizeConsultations(request.patient.consultations)
+          : [],
+        ordonnances: Array.isArray(request.patient.ordonnances) ? request.patient.ordonnances : [],
+        examens: Array.isArray(request.patient.examens) ? request.patient.examens : [],
+      } : null,
+      dossier: isExpired ? "" : request.patient?.numero_dossier ?? request.dossier?.numero ?? "",
+      demandeur: request.demandeur?.name ?? "",
+      demandeurEtablissement: request.demandeur?.etablissement?.nom ?? "",
+      etablissement: request.patient?.etablissement?.nom
+        ?? request.medecin_cible?.etablissement?.nom
+        ?? request.demandeur?.etablissement?.nom
+        ?? "",
+      medecinCible: request.medecin_cible ?? null,
+      niveau: "lecture",
+      motif: request.motif_urgence ?? request.message ?? "",
+      date: request.created_at ?? "",
+      statut: isExpired ? "expiree" : request.statut === "acceptee" ? "accordee" : request.statut === "revoquee" ? "revoquee" : request.statut,
+    };
+  });
 };
 
 export const normalizeEtablissements = (payload) => {
@@ -211,6 +225,11 @@ export const normalizeEtablissements = (payload) => {
 export const api = {
   get: (endpoint, params = {}, options = {}) => apiRequest(endpoint, { ...options, method: "GET", params }),
   post: (endpoint, body, options = {}) => apiRequest(endpoint, { ...options, method: "POST", body }),
+  searchExternalPatients: identity => apiRequest(routes.recherchePatientExterne, { method: "POST", body: identity }),
+  openEmergencyAccess: (patientId, motif) => apiRequest(routes.accesUrgence, {
+    method: "POST",
+    body: { patient_id: patientId, motif },
+  }),
   put: (endpoint, body, options = {}) => apiRequest(endpoint, { ...options, method: "PUT", body }),
   patch: (endpoint, body, options = {}) => apiRequest(endpoint, { ...options, method: "PATCH", body }),
   delete: (endpoint, options = {}) => apiRequest(endpoint, { ...options, method: "DELETE" }),

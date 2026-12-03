@@ -14,8 +14,21 @@ const formatDateLabel = value => {
     : new Intl.DateTimeFormat("fr-FR", { dateStyle:"short" }).format(date);
 };
 
+const formatDateTimeLabel = value => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("fr-FR", { dateStyle:"short", timeStyle:"short" }).format(date);
+};
+
+const isEmergencyExpired = (request, now) => {
+  if (!request?.isEmergency) return false;
+  const expiration = Date.parse(request.expiresAt ?? "");
+  return !Number.isFinite(expiration) || expiration <= now;
+};
+
 const createEmptyDemandeForm = () => ({
-  etablissement_id:"",
   nom:"",
   prenom:"",
   date_naissance:"",
@@ -59,13 +72,19 @@ const Medecin = ({ user, onLogout }) => {
   const [showDetailDemande, setShowDetailDemande] = useState(false);
   const [showRefus, setShowRefus] = useState(false);
   const [showDossierPartage, setShowDossierPartage] = useState(false);
+  const [showAccesUrgence, setShowAccesUrgence] = useState(false);
 
   // Sélections
   const [patientActif, setPatientActif] = useState(null);
   const [ongletDossier, setOngletDossier] = useState("consultations");
   const [demandeSelectionnee, setDemandeSelectionnee] = useState(null);
   const [dossierActif, setDossierActif] = useState(null);
+  const [patientUrgence, setPatientUrgence] = useState(null);
   const [motifRefus, setMotifRefus] = useState("");
+  const [motifUrgence, setMotifUrgence] = useState("");
+  const [urgenceError, setUrgenceError] = useState("");
+  const [urgenceLoading, setUrgenceLoading] = useState(false);
+  const [accessClock, setAccessClock] = useState(0);
 
   // Formulaires
   const [formPatient, setFormPatient] = useState({ nom:"", prenom:"", ddn:"", sexe:"", tel:"", adresse:"" });
@@ -79,25 +98,29 @@ const Medecin = ({ user, onLogout }) => {
   const [demandeError, setDemandeError] = useState("");
   const [envoiDemandeLoading, setEnvoiDemandeLoading] = useState(false);
   const rechercheExterneVersion = useRef(0);
+  const sharedRecordForRequest = request => ({
+    id:request.id,
+    patient:request.patient,
+    numero:request.dossier,
+    etab:request.etablissement || "Établissement non renseigné",
+    niveau:"lecture",
+    isEmergency:request.isEmergency,
+    expiresAt:request.expiresAt,
+    motifUrgence:request.isEmergency ? request.motif : "",
+    dossiers:request.patientRecord?.dossiers ?? [],
+    consultations:request.patientRecord?.consultations ?? [],
+    ordonnances:request.patientRecord?.ordonnances ?? [],
+    examens:request.patientRecord?.examens ?? [],
+  });
   const dossiersPartages = envoyees
-    .filter(request => request.statut === "accordee")
-    .map(request => ({
-      id:request.id,
-      patient:request.patient,
-      numero:request.dossier,
-      etab:request.etablissement || "Établissement non renseigné",
-      niveau:"lecture",
-      consultations:request.patientRecord?.consultations ?? [],
-      ordonnances:request.patientRecord?.ordonnances ?? [],
-      examens:request.patientRecord?.examens ?? [],
-    }));
-  const etablissementsCibles = medecinsCibles.reduce((etablissements, doctor) => {
-    const etablissement = doctor.etablissement;
-    if (etablissement?.id && !etablissements.some(item => String(item.id) === String(etablissement.id))) {
-      etablissements.push(etablissement);
-    }
-    return etablissements;
-  }, []);
+    .filter(request => request.statut === "accordee" && !isEmergencyExpired(request, accessClock))
+    .map(sharedRecordForRequest);
+  const patientExterneSelectionne = patientsExternes.find(
+    patient => String(patient.id_dossier) === String(formDemande.id_dossier)
+  );
+  const medecinsPourPatient = medecinsCibles.filter(
+    doctor => String(doctor.etablissement_id) === String(patientExterneSelectionne?.etablissement_id)
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -182,6 +205,35 @@ const Medecin = ({ user, onLogout }) => {
   }, [page]);
 
   useEffect(() => {
+    const expirations = envoyees
+      .filter(request => request.isEmergency && request.expiresAt)
+      .map(request => Date.parse(request.expiresAt))
+      .filter(expiration => Number.isFinite(expiration) && expiration > Date.now());
+    if (expirations.length === 0) return undefined;
+
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setEnvoyees(previous => previous.map(request => (
+        isEmergencyExpired(request, now)
+          ? { ...request, patient:"", patientRecord:null, dossier:"", statut:"expiree" }
+          : request
+      )));
+      setAccessClock(now);
+    }, Math.max(0, Math.min(...expirations) - Date.now() + 25));
+    return () => window.clearTimeout(timer);
+  }, [envoyees, accessClock]);
+
+  useEffect(() => {
+    if (!dossierActif?.isEmergency || !dossierActif.expiresAt) return undefined;
+    const delay = Date.parse(dossierActif.expiresAt) - Date.now();
+    const timer = window.setTimeout(() => {
+      setShowDossierPartage(false);
+      setDossierActif(null);
+    }, Math.max(0, delay) + 25);
+    return () => window.clearTimeout(timer);
+  }, [dossierActif]);
+
+  useEffect(() => {
     if (!patientActif?.id) {
       return undefined;
     }
@@ -254,14 +306,7 @@ const Medecin = ({ user, onLogout }) => {
   };
   const modifierIdentiteDemande = (field, value) => {
     rechercheExterneVersion.current += 1;
-    setFormDemande(previous => ({ ...previous, [field]:value, id_dossier:"" }));
-    setPatientsExternes([]);
-    setRecherchePatientLoading(false);
-    setRecherchePatientError("");
-  };
-  const changerEtablissementDemande = value => {
-    rechercheExterneVersion.current += 1;
-    setFormDemande(previous => ({ ...previous, etablissement_id:value, id_dossier:"", medecin_cible_id:"" }));
+    setFormDemande(previous => ({ ...previous, [field]:value, id_dossier:"", medecin_cible_id:"" }));
     setPatientsExternes([]);
     setRecherchePatientLoading(false);
     setRecherchePatientError("");
@@ -275,8 +320,7 @@ const Medecin = ({ user, onLogout }) => {
     setFormDemande(previous => ({ ...previous, id_dossier:"" }));
 
     try {
-      const response = await api.post(routes.recherchePatientExterne, {
-        etablissement_id:Number(formDemande.etablissement_id),
+      const response = await api.searchExternalPatients({
         nom:formDemande.nom,
         prenom:formDemande.prenom,
         date_naissance:formDemande.date_naissance,
@@ -318,6 +362,60 @@ const Medecin = ({ user, onLogout }) => {
       setDemandeError(error instanceof Error ? error.message : "Erreur lors de l’envoi de la demande.");
     } finally {
       setEnvoiDemandeLoading(false);
+    }
+  };
+  const ouvrirAccesUrgence = patient => {
+    setPatientUrgence(patient);
+    setMotifUrgence("");
+    setUrgenceError("");
+    setShowAccesUrgence(true);
+  };
+  const fermerAccesUrgence = () => {
+    if (urgenceLoading) return;
+    setShowAccesUrgence(false);
+    setPatientUrgence(null);
+    setMotifUrgence("");
+    setUrgenceError("");
+  };
+  const envoyerAccesUrgence = async () => {
+    const motif = motifUrgence.trim();
+    if (!patientUrgence?.id_dossier || motif.length < 5) {
+      setUrgenceError("Un motif d’urgence d’au moins 5 caractères est obligatoire.");
+      return;
+    }
+
+    setUrgenceLoading(true);
+    setUrgenceError("");
+    try {
+      const response = await api.openEmergencyAccess(Number(patientUrgence.id_dossier), motif);
+      const access = response?.demande ?? response?.data?.demande;
+      const patient = response?.patient ?? response?.data?.patient;
+      if (!access || !patient) {
+        throw new Error("Le serveur n’a pas retourné l’accès d’urgence et le dossier patient.");
+      }
+
+      const created = normalizeAccessRequests({
+        demandes:[{
+          ...access,
+          patient,
+          medecin_cible:{ etablissement:patient.etablissement },
+        }],
+      })[0];
+      const sharedRecord = sharedRecordForRequest(created);
+      setEnvoyees(previous => [created, ...previous.filter(request => request.id !== created.id)]);
+      setShowAccesUrgence(false);
+      setPatientUrgence(null);
+      setMotifUrgence("");
+      setShowEnvoyerDemande(false);
+      setFormDemande(createEmptyDemandeForm());
+      setPatientsExternes([]);
+      setDossierActif(sharedRecord);
+      setShowDossierPartage(true);
+      setPage("dossiersPartages");
+    } catch (error) {
+      setUrgenceError(error instanceof Error ? error.message : "Impossible d’ouvrir l’accès d’urgence.");
+    } finally {
+      setUrgenceLoading(false);
     }
   };
   const traiterDemande = async (id, decision, motif="") => {
@@ -588,9 +686,11 @@ const Medecin = ({ user, onLogout }) => {
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12, flexWrap:"wrap" }}>
               <div style={{ flex:1 }}>
                 <div style={{ fontSize:15, fontWeight:800, color:D.slate, marginBottom:4 }}>{d.patient}</div>
+                {d.isEmergency && <div style={{ marginBottom:8 }}><Badge label="Accès d'urgence" color="#B91C1C" bg="#FEE2E2" /></div>}
                 <div style={{ fontSize:12, color:D.mid, marginBottom:2 }}>Dossier : <span style={{ fontFamily:"monospace", color:col.a, fontWeight:700 }}>{d.dossier}</span></div>
                 <div style={{ fontSize:12, color:D.mid, marginBottom:2 }}>Demandeur : {d.demandeur}{d.demandeurEtablissement ? ` — ${d.demandeurEtablissement}` : ""}</div>
                 <div style={{ fontSize:12, color:D.mid, marginBottom:10 }}>Motif : <em>{d.motif}</em></div>
+                {d.isEmergency && <Alert type="warning">Accès immédiat en lecture seule · expiration : {formatDateTimeLabel(d.expiresAt)}</Alert>}
                 <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                   <Badge label={<><Icon name={d.niveau==="lecture"?"eye":"edit"} size={13} /> {d.niveau==="lecture"?"Lecture seule":"Modification"}</>} color={col.a} bg={`${col.a}15`} />
                   <Badge label={<><Icon name="calendar" size={13} /> {formatDateLabel(d.date)}</>} color={D.mid} bg={D.bg} />
@@ -644,16 +744,19 @@ const Medecin = ({ user, onLogout }) => {
             <thead><tr>{["Établissement cible","Dossier","Patient","Niveau","Date","Statut","Action"].map(c=><Th key={c} c={c} />)}</tr></thead>
             <tbody>
               {envoyees.map(d=>(
-                <tr key={d.id}>
+                <tr key={d.id} style={d.isEmergency ? { background:"#FFF7ED" } : undefined}>
                   <Td><div style={{ fontWeight:700, fontSize:12 }}>{d.etablissement}</div></Td>
                   <Td><span style={{ fontFamily:"monospace", fontSize:12, color:col.a }}>{d.dossier}</span></Td>
-                  <Td>{d.patient}</Td>
+                  <Td>
+                    {d.patient}
+                    {d.isEmergency && <div style={{ marginTop:5 }}><Badge label="Accès d'urgence" color="#B91C1C" bg="#FEE2E2" /></div>}
+                  </Td>
                   <Td><Badge label={<><Icon name={d.niveau==="lecture"?"eye":"edit"} size={13} /> {d.niveau==="lecture"?"Lecture":"Modif."}</>} color={col.a} bg={`${col.a}15`} /></Td>
                   <Td>{formatDateLabel(d.date)}</Td>
-                  <Td><StatusBadge s={d.statut} /></Td>
+                  <Td><StatusBadge s={isEmergencyExpired(d, accessClock) ? "expiree" : d.statut} /></Td>
                   <Td>
-                    {d.statut==="accordee"
-                      ? <Btn sm color={D.green} onClick={()=>{ const dp = dossiersPartages.find(x=>x.numero===d.dossier); if(dp){setDossierActif(dp);setShowDossierPartage(true);} }}><Icon name="folder" /> Consulter</Btn>
+                    {d.statut==="accordee" && !isEmergencyExpired(d, accessClock)
+                      ? <Btn sm color={D.green} onClick={()=>{ const dp = dossiersPartages.find(x=>x.id===d.id); if(dp){setDossierActif(dp);setShowDossierPartage(true);} }}><Icon name="folder" /> Consulter</Btn>
                       : <span style={{ fontSize:12, color:D.subtle }}>—</span>
                     }
                   </Td>
@@ -678,7 +781,7 @@ const Medecin = ({ user, onLogout }) => {
           <EmptyState icon="folder" text="Aucun dossier partagé disponible" action="Envoyer une demande d'accès" onAction={()=>setPage("demandesEnvoyees")} />
         </Card>
       ) : !demandesEnvoyeesLoading && !demandesEnvoyeesError && dossiersPartages.map(dp=>(
-        <Card key={dp.id} style={{ borderLeft:`4px solid ${D.green}` }}>
+        <Card key={dp.id} style={{ borderLeft:`4px solid ${dp.isEmergency?"#B91C1C":D.green}` }}>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:16 }}>
             <div>
               <div style={{ fontSize:15, fontWeight:800, color:D.slate }}>{dp.patient}</div>
@@ -686,11 +789,14 @@ const Medecin = ({ user, onLogout }) => {
               <div style={{ fontSize:12, color:D.mid, marginTop:2 }}>Établissement : {dp.etab}</div>
               <div style={{ display:"flex", gap:8, marginTop:10 }}>
                 <Badge label={<><Icon name={dp.niveau==="lecture"?"eye":"edit"} size={13} /> {dp.niveau==="lecture"?"Lecture seule":"Modification"}</>} color={D.green} bg={D.greenL} />
+                {dp.isEmergency && <Badge label={<><Icon name="warning" size={13} /> Accès d'urgence</>} color="#B91C1C" bg="#FEE2E2" />}
               </div>
             </div>
             <Btn sm color={col.a} onClick={()=>{setDossierActif(dp);setShowDossierPartage(true);}}><Icon name="folder" /> Ouvrir le dossier</Btn>
           </div>
-          <Alert type="success">Accès accordé — dossier accessible en lecture seule jusqu’à révocation.</Alert>
+          {dp.isEmergency
+            ? <Alert type="warning">Accès d'urgence en lecture seule jusqu'au {formatDateTimeLabel(dp.expiresAt)}. Motif : {dp.motifUrgence}</Alert>
+            : <Alert type="success">Accès accordé — dossier accessible en lecture seule jusqu’à révocation.</Alert>}
         </Card>
       ))}
     </div>
@@ -883,18 +989,14 @@ const Medecin = ({ user, onLogout }) => {
 
       {/* ── MODAL ENVOYER DEMANDE ── */}
       <Modal open={showEnvoyerDemande} onClose={fermerDemande} title={<><Icon name="send" /> Demande d'accès à un dossier externe</>} accent={col.a}>
-        <Alert type="info">La demande sera envoyée à un médecin d’un autre établissement. Le patient sélectionné ne sera accessible au destinataire qu’après son accord.</Alert>
+        <Alert type="info">La recherche porte sur tous les établissements connectés. La demande standard nécessite l'accord du médecin responsable du dossier.</Alert>
         {medecinsCiblesError && <p role="alert" style={{ color:D.red }}>{medecinsCiblesError}</p>}
-        <Select label="Établissement cible" value={formDemande.etablissement_id} options={[
-          {v:"",l:"Sélectionner un établissement"},
-          ...etablissementsCibles.map(etablissement=>({v:String(etablissement.id),l:etablissement.nom})),
-        ]} onChange={e=>changerEtablissementDemande(e.target.value)} disabled={recherchePatientLoading||envoiDemandeLoading} required />
-        <Input label="Nom" value={formDemande.nom} onChange={e=>modifierIdentiteDemande("nom",e.target.value)} disabled={!formDemande.etablissement_id||recherchePatientLoading||envoiDemandeLoading} autoComplete="family-name" required />
-        <Input label="Prénom" value={formDemande.prenom} onChange={e=>modifierIdentiteDemande("prenom",e.target.value)} disabled={!formDemande.etablissement_id||recherchePatientLoading||envoiDemandeLoading} autoComplete="given-name" required />
-        <Input label="Date de naissance" type="date" value={formDemande.date_naissance} onChange={e=>modifierIdentiteDemande("date_naissance",e.target.value)} disabled={!formDemande.etablissement_id||recherchePatientLoading||envoiDemandeLoading} required />
+        <Input label="Nom" value={formDemande.nom} onChange={e=>modifierIdentiteDemande("nom",e.target.value)} disabled={recherchePatientLoading||envoiDemandeLoading} autoComplete="family-name" required />
+        <Input label="Prénom" value={formDemande.prenom} onChange={e=>modifierIdentiteDemande("prenom",e.target.value)} disabled={recherchePatientLoading||envoiDemandeLoading} autoComplete="given-name" required />
+        <Input label="Date de naissance" type="date" value={formDemande.date_naissance} onChange={e=>modifierIdentiteDemande("date_naissance",e.target.value)} disabled={recherchePatientLoading||envoiDemandeLoading} required />
         {recherchePatientError && <Alert type="warning">{recherchePatientError}</Alert>}
         <div style={{ marginBottom:14 }}>
-          <Btn color={col.a} onClick={rechercherPatientExterne} disabled={recherchePatientLoading||envoiDemandeLoading||!formDemande.etablissement_id||!formDemande.nom||!formDemande.prenom||!formDemande.date_naissance}>
+          <Btn color={col.a} onClick={rechercherPatientExterne} disabled={recherchePatientLoading||envoiDemandeLoading||!formDemande.nom||!formDemande.prenom||!formDemande.date_naissance}>
             <Icon name="search" /> {recherchePatientLoading?"Recherche…":"Rechercher le patient"}
           </Btn>
         </div>
@@ -906,18 +1008,26 @@ const Medecin = ({ user, onLogout }) => {
               <div>
                 <div style={{ fontWeight:800, color:D.slate }}>{patient.initiales}</div>
                 <div style={{ fontSize:12, color:D.mid }}>Né(e) en {patient.annee_naissance} · Sexe : {patient.sexe||"non renseigné"}</div>
+                <div style={{ fontSize:12, color:D.mid, marginTop:3 }}>Établissement : {patient.etablissement || "non renseigné"}</div>
+                {patient.source_identification && <div style={{ fontSize:11, color:D.subtle, marginTop:2 }}>Identification : {patient.source_identification === "piece_identite" ? "pièce d'identité" : "proche du patient"}</div>}
               </div>
-              <Btn sm color={col.a} disabled={envoiDemandeLoading} onClick={()=>setFormDemande(previous=>({...previous,id_dossier:patient.id_dossier}))}>
-                {selected?"Patient confirmé":patientsExternes.length>1?`Confirmer le résultat ${index+1}`:"Confirmer ce patient"}
-              </Btn>
+              <div style={{ display:"flex", gap:8, flexWrap:"wrap", justifyContent:"flex-end" }}>
+                <Btn sm color={col.a} disabled={envoiDemandeLoading||urgenceLoading} onClick={()=>setFormDemande(previous=>({...previous,id_dossier:patient.id_dossier,medecin_cible_id:""}))}>
+                  {selected?"Patient confirmé":patientsExternes.length>1?`Confirmer le résultat ${index+1}`:"Confirmer ce patient"}
+                </Btn>
+                <Btn sm color="#B91C1C" disabled={envoiDemandeLoading||urgenceLoading} onClick={()=>ouvrirAccesUrgence(patient)}>
+                  <Icon name="warning" /> Accès d'urgence
+                </Btn>
+              </div>
             </div>;
           })}
         </div>}
         {formDemande.id_dossier && <>
           <Select label="Médecin destinataire" value={formDemande.medecin_cible_id} options={[
             {v:"",l:"Sélectionner un médecin"},
-            ...medecinsCibles.filter(doctor=>String(doctor.etablissement_id)===formDemande.etablissement_id).map(doctor=>({v:String(doctor.id),l:doctor.name})),
+            ...medecinsPourPatient.map(doctor=>({v:String(doctor.id),l:doctor.name})),
           ]} onChange={e=>setFormDemande(previous=>({...previous,medecin_cible_id:e.target.value}))} disabled={envoiDemandeLoading} />
+          {medecinsPourPatient.length === 0 && <p style={{ fontSize:12, color:D.red }}>Aucun médecin actif n'est proposé pour cet établissement.</p>}
           <Textarea label="Motif de la demande (obligatoire)" placeholder="Expliquez clairement la raison médicale de cette demande…" value={formDemande.motif} onChange={e=>setFormDemande(previous=>({...previous,motif:e.target.value}))} disabled={envoiDemandeLoading} />
         </>}
         {demandeError && <Alert type="error">{demandeError}</Alert>}
@@ -926,6 +1036,34 @@ const Medecin = ({ user, onLogout }) => {
             <Icon name="send" /> {envoiDemandeLoading?"Envoi…":"Envoyer la demande"}
           </Btn>
           <Btn variant="ghost" onClick={fermerDemande} disabled={envoiDemandeLoading}>Annuler</Btn>
+        </div>
+      </Modal>
+
+      {/* ── MODAL ACCÈS D'URGENCE ── */}
+      <Modal open={showAccesUrgence} onClose={fermerAccesUrgence} title={<><Icon name="warning" /> Accès d'urgence au dossier</>} accent="#B91C1C">
+        <Alert type="warning">
+          L'accès est immédiat, en lecture seule et expire automatiquement après 24 heures. Le médecin responsable et l'administrateur de l'établissement seront notifiés; l'accès sera vérifié a posteriori.
+        </Alert>
+        {patientUrgence && <div style={{ background:D.bg, borderRadius:8, padding:"12px 14px", marginBottom:14 }}>
+          <div style={{ fontWeight:800, color:D.slate }}>{patientUrgence.initiales}</div>
+          <div style={{ fontSize:12, color:D.mid }}>Établissement : {patientUrgence.etablissement || "non renseigné"}</div>
+        </div>}
+        <Textarea
+          label="Motif d'urgence (obligatoire)"
+          placeholder="Décrivez brièvement l'urgence vitale justifiant cet accès…"
+          value={motifUrgence}
+          onChange={event=>setMotifUrgence(event.target.value)}
+          required
+          minLength={5}
+          maxLength={2000}
+          disabled={urgenceLoading}
+        />
+        {urgenceError && <Alert type="error">{urgenceError}</Alert>}
+        <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
+          <Btn color="#B91C1C" onClick={envoyerAccesUrgence} disabled={urgenceLoading||motifUrgence.trim().length<5}>
+            <Icon name="warning" /> {urgenceLoading?"Ouverture…":"Ouvrir l'accès d'urgence"}
+          </Btn>
+          <Btn variant="ghost" onClick={fermerAccesUrgence} disabled={urgenceLoading}>Annuler</Btn>
         </div>
       </Modal>
 
@@ -966,9 +1104,11 @@ const Medecin = ({ user, onLogout }) => {
       </Modal>
 
       {/* ── MODAL DOSSIER PARTAGÉ ── */}
-      <Modal open={showDossierPartage&&!!dossierActif} onClose={()=>{setShowDossierPartage(false);setDossierActif(null);}} title={<><Icon name="folder" /> Dossier partagé — Lecture</>} accent={D.green}>
+      <Modal open={showDossierPartage&&!!dossierActif} onClose={()=>{setShowDossierPartage(false);setDossierActif(null);}} title={<><Icon name="folder" /> {dossierActif?.isEmergency?"Accès d'urgence — Lecture":"Dossier partagé — Lecture"}</>} accent={dossierActif?.isEmergency?"#B91C1C":D.green}>
         {dossierActif && <>
-          <Alert type="success">Accès accordé · Lecture seule · Jusqu’à révocation</Alert>
+          {dossierActif.isEmergency
+            ? <Alert type="warning">Accès d'urgence en lecture seule jusqu'au {formatDateTimeLabel(dossierActif.expiresAt)}. Motif : {dossierActif.motifUrgence}</Alert>
+            : <Alert type="success">Accès accordé · Lecture seule · Jusqu’à révocation</Alert>}
           <div style={{ background:`linear-gradient(135deg,${D.slate},#0B3352)`, borderRadius:10, padding:"16px 20px", color:"#FFF", marginBottom:18 }}>
             <div style={{ fontSize:10, opacity:0.6, marginBottom:8, letterSpacing:1 }}>DOSSIER EXTERNE — {dossierActif.niveau==="lecture"?"LECTURE SEULE":"ACCÈS COMPLET"}</div>
             <div className="responsive-grid-2" style={{ display:"grid", gap:14 }}>
@@ -977,6 +1117,15 @@ const Medecin = ({ user, onLogout }) => {
               ))}
             </div>
           </div>
+          {dossierActif.dossiers.map((record,index)=>(
+            <div key={record.id ?? index} style={{ background:"#FFF7ED", border:"1px solid #FED7AA", borderRadius:10, padding:"14px 16px", marginBottom:16 }}>
+              <strong style={{ color:D.slate }}>Dossier médical</strong>
+              {record.allergies && <div style={{ fontSize:13, marginTop:8 }}><strong>Allergies :</strong> {record.allergies}</div>}
+              {record.antecedents && <div style={{ fontSize:13, marginTop:6 }}><strong>Antécédents :</strong> {record.antecedents}</div>}
+              {record.diagnostic && <div style={{ fontSize:13, marginTop:6 }}><strong>Diagnostic :</strong> {record.diagnostic}</div>}
+              {record.notes && <div style={{ fontSize:13, marginTop:6 }}><strong>Notes :</strong> {record.notes}</div>}
+            </div>
+          ))}
           <CardTitle><Icon name="file" /> Consultations disponibles</CardTitle>
           {dossierActif.consultations.map((c,i)=>(
             <div key={i} style={{ background:D.bg, borderRadius:10, padding:"14px 16px", marginBottom:10 }}>
