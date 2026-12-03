@@ -105,6 +105,7 @@ export const routes = {
   ordonnances: "/ordonnances",
   examens: "/examens",
   demandes: "/demandes",
+  recherchePatientExterne: "/demandes/recherche-patient-externe",
   accessRequests: "/access-requests",
   notifications: "/notifications",
   audit: "/audit",
@@ -171,7 +172,9 @@ export const normalizeAccessRequests = (payload) => {
 
   return requests.map(request => ({
     ...request,
-    patient: [request.patient?.nom, request.patient?.prenom].filter(Boolean).join(" "),
+    patient: [request.patient?.nom, request.patient?.prenom].filter(Boolean).join(" ")
+      || request.patient?.initiales
+      || "",
     patientRecord: request.patient ? {
       ...request.patient,
       consultations: Array.isArray(request.patient.consultations)

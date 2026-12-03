@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PageNotifications from "./notifiacations";
 import Layout from "../components/layout";
 import { D, ROLE_COLOR } from "../constants/design";
@@ -13,6 +13,16 @@ const formatDateLabel = value => {
     ? "—"
     : new Intl.DateTimeFormat("fr-FR", { dateStyle:"short" }).format(date);
 };
+
+const createEmptyDemandeForm = () => ({
+  etablissement_id:"",
+  nom:"",
+  prenom:"",
+  date_naissance:"",
+  id_dossier:"",
+  medecin_cible_id:"",
+  motif:"",
+});
 
 const Medecin = ({ user, onLogout }) => {
   const col = ROLE_COLOR.medecin;
@@ -62,7 +72,13 @@ const Medecin = ({ user, onLogout }) => {
   const [formConsult, setFormConsult] = useState({ motif:"", diagnostic:"", traitement:"", obs:"" });
   const [formOrdonnance, setFormOrdonnance] = useState({ medicament:"", posologie:"", duree:"", instructions:"" });
   const [formExamen, setFormExamen] = useState({ type:"", date:"", demande:"", commentaires:"" });
-  const [formDemande, setFormDemande] = useState({ patient_id:"", medecin_cible_id:"", motif:"" });
+  const [formDemande, setFormDemande] = useState(createEmptyDemandeForm);
+  const [patientsExternes, setPatientsExternes] = useState([]);
+  const [recherchePatientLoading, setRecherchePatientLoading] = useState(false);
+  const [recherchePatientError, setRecherchePatientError] = useState("");
+  const [demandeError, setDemandeError] = useState("");
+  const [envoiDemandeLoading, setEnvoiDemandeLoading] = useState(false);
+  const rechercheExterneVersion = useRef(0);
   const dossiersPartages = envoyees
     .filter(request => request.statut === "accordee")
     .map(request => ({
@@ -75,6 +91,13 @@ const Medecin = ({ user, onLogout }) => {
       ordonnances:request.patientRecord?.ordonnances ?? [],
       examens:request.patientRecord?.examens ?? [],
     }));
+  const etablissementsCibles = medecinsCibles.reduce((etablissements, doctor) => {
+    const etablissement = doctor.etablissement;
+    if (etablissement?.id && !etablissements.some(item => String(item.id) === String(etablissement.id))) {
+      etablissements.push(etablissement);
+    }
+    return etablissements;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -212,6 +235,91 @@ const Medecin = ({ user, onLogout }) => {
   ];
 
   // ── Helpers ──
+  const ouvrirDemande = () => {
+    setFormDemande(createEmptyDemandeForm());
+    setPatientsExternes([]);
+    setRecherchePatientError("");
+    setDemandeError("");
+    setShowEnvoyerDemande(true);
+  };
+  const fermerDemande = () => {
+    if (envoiDemandeLoading) return;
+    rechercheExterneVersion.current += 1;
+    setFormDemande(createEmptyDemandeForm());
+    setPatientsExternes([]);
+    setRecherchePatientLoading(false);
+    setRecherchePatientError("");
+    setDemandeError("");
+    setShowEnvoyerDemande(false);
+  };
+  const modifierIdentiteDemande = (field, value) => {
+    rechercheExterneVersion.current += 1;
+    setFormDemande(previous => ({ ...previous, [field]:value, id_dossier:"" }));
+    setPatientsExternes([]);
+    setRecherchePatientLoading(false);
+    setRecherchePatientError("");
+  };
+  const changerEtablissementDemande = value => {
+    rechercheExterneVersion.current += 1;
+    setFormDemande(previous => ({ ...previous, etablissement_id:value, id_dossier:"", medecin_cible_id:"" }));
+    setPatientsExternes([]);
+    setRecherchePatientLoading(false);
+    setRecherchePatientError("");
+  };
+  const rechercherPatientExterne = async () => {
+    const version = ++rechercheExterneVersion.current;
+    setRecherchePatientLoading(true);
+    setRecherchePatientError("");
+    setDemandeError("");
+    setPatientsExternes([]);
+    setFormDemande(previous => ({ ...previous, id_dossier:"" }));
+
+    try {
+      const response = await api.post(routes.recherchePatientExterne, {
+        etablissement_id:Number(formDemande.etablissement_id),
+        nom:formDemande.nom,
+        prenom:formDemande.prenom,
+        date_naissance:formDemande.date_naissance,
+      });
+      if (version !== rechercheExterneVersion.current) return;
+      const patients = response?.patients ?? response?.data?.patients;
+      if (!Array.isArray(patients)) {
+        throw new Error("La réponse de l’API ne contient pas de liste de patients.");
+      }
+      setPatientsExternes(patients);
+      if (patients.length === 0) {
+        setRecherchePatientError("Aucun patient ne correspond exactement à ces informations.");
+      }
+    } catch (error) {
+      if (version === rechercheExterneVersion.current) {
+        setRecherchePatientError(error instanceof Error ? error.message : "Impossible de rechercher ce patient.");
+      }
+    } finally {
+      if (version === rechercheExterneVersion.current) setRecherchePatientLoading(false);
+    }
+  };
+  const envoyerDemandeAcces = async () => {
+    if (!formDemande.id_dossier || !formDemande.medecin_cible_id || !formDemande.motif.trim()) return;
+
+    setEnvoiDemandeLoading(true);
+    setDemandeError("");
+    try {
+      const response = await api.post(routes.demandes, {
+        id_dossier:Number(formDemande.id_dossier),
+        medecin_cible_id:Number(formDemande.medecin_cible_id),
+        message:formDemande.motif.trim(),
+      });
+      const created = normalizeAccessRequests({ demandes:[response?.demande ?? response?.data?.demande] })[0];
+      setEnvoyees(previous => [created, ...previous]);
+      setFormDemande(createEmptyDemandeForm());
+      setPatientsExternes([]);
+      setShowEnvoyerDemande(false);
+    } catch (error) {
+      setDemandeError(error instanceof Error ? error.message : "Erreur lors de l’envoi de la demande.");
+    } finally {
+      setEnvoiDemandeLoading(false);
+    }
+  };
   const traiterDemande = async (id, decision, motif="") => {
     try {
       const response = await api.put(`${routes.demandes}/${id}/traiter`, {
@@ -514,7 +622,7 @@ const Medecin = ({ user, onLogout }) => {
           <h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Mes demandes d'accès</h2>
           <p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>Demandes envoyées vers d'autres établissements</p>
         </div>
-        <Btn color={col.a} onClick={()=>setShowEnvoyerDemande(true)}><Icon name="send" /> Nouvelle demande</Btn>
+        <Btn color={col.a} onClick={ouvrirDemande}><Icon name="send" /> Nouvelle demande</Btn>
       </div>
       <div className="responsive-grid-3" style={{ marginBottom:20 }}>
         {[
@@ -530,7 +638,7 @@ const Medecin = ({ user, onLogout }) => {
       </div>
       {demandesEnvoyeesLoading && <p role="status" style={{ color:D.mid }}>Chargement des demandes envoyées…</p>}
       {demandesEnvoyeesError && <p role="alert" style={{ color:D.red }}>Impossible de charger les demandes envoyées : {demandesEnvoyeesError}</p>}
-      {!demandesEnvoyeesLoading && !demandesEnvoyeesError && envoyees.length===0 ? <Card><EmptyState icon="send" text="Aucune demande envoyée" action="Envoyer une demande" onAction={()=>setShowEnvoyerDemande(true)} /></Card> : !demandesEnvoyeesLoading && !demandesEnvoyeesError && (
+      {!demandesEnvoyeesLoading && !demandesEnvoyeesError && envoyees.length===0 ? <Card><EmptyState icon="send" text="Aucune demande envoyée" action="Envoyer une demande" onAction={ouvrirDemande} /></Card> : !demandesEnvoyeesLoading && !demandesEnvoyeesError && (
         <Card>
           <div className="table-scroll"><table style={{ width:"100%", borderCollapse:"collapse" }}>
             <thead><tr>{["Établissement cible","Dossier","Patient","Niveau","Date","Statut","Action"].map(c=><Th key={c} c={c} />)}</tr></thead>
@@ -774,40 +882,50 @@ const Medecin = ({ user, onLogout }) => {
       </Modal>
 
       {/* ── MODAL ENVOYER DEMANDE ── */}
-      <Modal open={showEnvoyerDemande} onClose={()=>setShowEnvoyerDemande(false)} title={<><Icon name="send" /> Demande d'accès à un dossier externe</>} accent={col.a}>
+      <Modal open={showEnvoyerDemande} onClose={fermerDemande} title={<><Icon name="send" /> Demande d'accès à un dossier externe</>} accent={col.a}>
         <Alert type="info">La demande sera envoyée à un médecin d’un autre établissement. Le patient sélectionné ne sera accessible au destinataire qu’après son accord.</Alert>
-        {patientsError && <p role="alert" style={{ color:D.red }}>{patientsError}</p>}
         {medecinsCiblesError && <p role="alert" style={{ color:D.red }}>{medecinsCiblesError}</p>}
-        <Select label="Patient concerné" value={formDemande.patient_id} options={[
-          {v:"",l:"Sélectionner un patient"},
-          ...patients.map(patient=>({v:String(patient.id),l:`${patient.nom} — ${patient.dossier}`})),
-        ]} onChange={e=>setFormDemande({...formDemande,patient_id:e.target.value})} />
-        <Select label="Médecin destinataire" value={formDemande.medecin_cible_id} options={[
-          {v:"",l:"Sélectionner un médecin"},
-          ...medecinsCibles.map(doctor=>({v:String(doctor.id),l:`${doctor.name} — ${doctor.etablissement?.nom || "Établissement inconnu"}`})),
-        ]} onChange={e=>setFormDemande({...formDemande,medecin_cible_id:e.target.value})} />
-        <Textarea label="Motif de la demande (obligatoire)" placeholder="Expliquez clairement la raison médicale de cette demande…" value={formDemande.motif} onChange={e=>setFormDemande({...formDemande,motif:e.target.value})} />
+        <Select label="Établissement cible" value={formDemande.etablissement_id} options={[
+          {v:"",l:"Sélectionner un établissement"},
+          ...etablissementsCibles.map(etablissement=>({v:String(etablissement.id),l:etablissement.nom})),
+        ]} onChange={e=>changerEtablissementDemande(e.target.value)} disabled={recherchePatientLoading||envoiDemandeLoading} required />
+        <Input label="Nom" value={formDemande.nom} onChange={e=>modifierIdentiteDemande("nom",e.target.value)} disabled={!formDemande.etablissement_id||recherchePatientLoading||envoiDemandeLoading} autoComplete="family-name" required />
+        <Input label="Prénom" value={formDemande.prenom} onChange={e=>modifierIdentiteDemande("prenom",e.target.value)} disabled={!formDemande.etablissement_id||recherchePatientLoading||envoiDemandeLoading} autoComplete="given-name" required />
+        <Input label="Date de naissance" type="date" value={formDemande.date_naissance} onChange={e=>modifierIdentiteDemande("date_naissance",e.target.value)} disabled={!formDemande.etablissement_id||recherchePatientLoading||envoiDemandeLoading} required />
+        {recherchePatientError && <Alert type="warning">{recherchePatientError}</Alert>}
+        <div style={{ marginBottom:14 }}>
+          <Btn color={col.a} onClick={rechercherPatientExterne} disabled={recherchePatientLoading||envoiDemandeLoading||!formDemande.etablissement_id||!formDemande.nom||!formDemande.prenom||!formDemande.date_naissance}>
+            <Icon name="search" /> {recherchePatientLoading?"Recherche…":"Rechercher le patient"}
+          </Btn>
+        </div>
+        {patientsExternes.length>0 && <div style={{ marginBottom:16 }}>
+          <p style={{ fontSize:12, fontWeight:700, color:D.slate }}>Résultat masqué — confirmez qu’il s’agit du bon patient :</p>
+          {patientsExternes.map((patient,index)=>{
+            const selected=String(formDemande.id_dossier)===String(patient.id_dossier);
+            return <div key={patient.id_dossier} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, padding:12, marginBottom:8, border:`1.5px solid ${selected?col.a:D.border}`, borderRadius:8, background:selected?`${col.a}08`:D.white }}>
+              <div>
+                <div style={{ fontWeight:800, color:D.slate }}>{patient.initiales}</div>
+                <div style={{ fontSize:12, color:D.mid }}>Né(e) en {patient.annee_naissance} · Sexe : {patient.sexe||"non renseigné"}</div>
+              </div>
+              <Btn sm color={col.a} disabled={envoiDemandeLoading} onClick={()=>setFormDemande(previous=>({...previous,id_dossier:patient.id_dossier}))}>
+                {selected?"Patient confirmé":patientsExternes.length>1?`Confirmer le résultat ${index+1}`:"Confirmer ce patient"}
+              </Btn>
+            </div>;
+          })}
+        </div>}
+        {formDemande.id_dossier && <>
+          <Select label="Médecin destinataire" value={formDemande.medecin_cible_id} options={[
+            {v:"",l:"Sélectionner un médecin"},
+            ...medecinsCibles.filter(doctor=>String(doctor.etablissement_id)===formDemande.etablissement_id).map(doctor=>({v:String(doctor.id),l:doctor.name})),
+          ]} onChange={e=>setFormDemande(previous=>({...previous,medecin_cible_id:e.target.value}))} disabled={envoiDemandeLoading} />
+          <Textarea label="Motif de la demande (obligatoire)" placeholder="Expliquez clairement la raison médicale de cette demande…" value={formDemande.motif} onChange={e=>setFormDemande(previous=>({...previous,motif:e.target.value}))} disabled={envoiDemandeLoading} />
+        </>}
+        {demandeError && <Alert type="error">{demandeError}</Alert>}
         <div style={{ display:"flex", gap:10 }}>
-          <Btn color={col.a} onClick={async ()=>{
-            if (!formDemande.patient_id || !formDemande.medecin_cible_id || !formDemande.motif.trim()) {
-              alert("Sélectionnez un patient et un médecin destinataire, puis indiquez le motif.");
-              return;
-            }
-            try {
-              const response = await api.post(routes.demandes, {
-                patient_id: Number(formDemande.patient_id),
-                medecin_cible_id: Number(formDemande.medecin_cible_id),
-                message: formDemande.motif.trim(),
-              });
-              const created = normalizeAccessRequests({ demandes:[response?.demande ?? response?.data?.demande] })[0];
-              setEnvoyees(previous => [created, ...previous]);
-              setFormDemande({ patient_id:"", medecin_cible_id:"", motif:"" });
-              setShowEnvoyerDemande(false);
-            } catch (error) {
-              alert(error instanceof Error ? error.message : "Erreur lors de l’envoi de la demande.");
-            }
-          }}><Icon name="send" /> Envoyer la demande</Btn>
-          <Btn variant="ghost" onClick={()=>setShowEnvoyerDemande(false)}>Annuler</Btn>
+          <Btn color={col.a} onClick={envoyerDemandeAcces} disabled={envoiDemandeLoading||!formDemande.id_dossier||!formDemande.medecin_cible_id||!formDemande.motif.trim()}>
+            <Icon name="send" /> {envoiDemandeLoading?"Envoi…":"Envoyer la demande"}
+          </Btn>
+          <Btn variant="ghost" onClick={fermerDemande} disabled={envoiDemandeLoading}>Annuler</Btn>
         </div>
       </Modal>
 
