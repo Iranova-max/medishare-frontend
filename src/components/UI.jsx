@@ -46,7 +46,7 @@ const Card = ({ children, style }) => (
   <div className="ui-card" style={{ background:D.white, borderRadius:12, boxShadow:"0 1px 4px rgba(28,43,58,0.07)", marginBottom:18, ...style }}>{children}</div>
 );
 const CardTitle = ({ children, accent }) => (
-  <div style={{ fontSize:14, fontWeight:800, color:accent||D.slate, marginBottom:16, paddingBottom:12, borderBottom:`1.5px solid ${D.bg}` }}>{children}</div>
+  <div className="ui-card-title" style={{ fontSize:14, fontWeight:800, color:accent||D.slate, marginBottom:16, paddingBottom:12, borderBottom:`1.5px solid ${D.bg}` }}>{children}</div>
 );
 const Th = ({ c }) => <th style={{ textAlign:"left", padding:"10px 14px", fontSize:11, fontWeight:800, color:D.subtle, background:D.bg, borderBottom:`1.5px solid ${D.border}`, whiteSpace:"nowrap" }}>{c}</th>;
 const Td = ({ children }) => <td style={{ padding:"13px 14px", fontSize:13, color:D.slate, borderBottom:`1px solid ${D.bg}`, verticalAlign:"middle" }}>{children}</td>;
