@@ -6,6 +6,7 @@ import { ROLE_COLOR } from "../constants/design";
 import LoadingOverlay from "../components/LoadingOverlay";
 import { routes } from "../services/api";
 import "./login.css";
+import Footer from "../components/Footer";
 
 const MINIMUM_LOADING_MS = 4000;
 
@@ -235,8 +236,8 @@ const Login = ({ onLogin }) => {
   };
 
   return (
-    <>
-    <div style={{ minHeight:"100vh", background:"linear-gradient(135deg, #E0F2FE 0%, #F8FDFF 45%, #EAF7FF 100%)", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"system-ui,sans-serif", padding:20 }}>
+    <div className="login-page">
+    <main className="login-page-main">
       <div className="login-card">
         <section className="login-illustration" aria-label="MediShare, plateforme de partage de dossiers médicaux">
           <img className="login-hero-image" src="/image/login-hero.jpeg" alt="" />
@@ -363,9 +364,10 @@ const Login = ({ onLogin }) => {
           </>}
         </section>
       </div>
-    </div>
+    </main>
+    <Footer />
     {loading && <LoadingOverlay message={challengeToken ? "Confirmation de votre identité…" : "Connexion à votre espace MediShare…"} />}
-    </>
+    </div>
   );
 };
 

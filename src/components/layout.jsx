@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { D, ROLE_COLOR } from "../constants/design";
 import Icon from "./icons";
 import { api, routes } from "../services/api";
+import Footer from "./Footer";
 
 const Layout = ({ role, user, nav, page, setPage, onLogout, children }) => {
   const [unread, setUnread] = useState(0);
@@ -114,6 +115,7 @@ const Layout = ({ role, user, nav, page, setPage, onLogout, children }) => {
           </div>
         </header>
         <main className="app-content">{children}</main>
+        <Footer />
       </div>
     </div>
   );

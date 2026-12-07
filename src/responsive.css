@@ -90,9 +90,11 @@ svg {
 }
 
 .app-main {
+  display: flex;
   width: calc(100% - 224px);
   min-width: 0;
   min-height: 100vh;
+  flex-direction: column;
   margin-left: 224px;
 }
 
@@ -138,6 +140,7 @@ svg {
 }
 
 .app-content {
+  flex: 1;
   width: 100%;
   min-width: 0;
   padding: 24px;
