@@ -73,6 +73,10 @@ const Medecin = ({ user, onLogout }) => {
   const [showRefus, setShowRefus] = useState(false);
   const [showDossierPartage, setShowDossierPartage] = useState(false);
   const [showAccesUrgence, setShowAccesUrgence] = useState(false);
+  const [dossiersModifies, setDossiersModifies] = useState({});
+  const [dossierEnregistrementId, setDossierEnregistrementId] = useState(null);
+  const [dossierErreur, setDossierErreur] = useState("");
+  const [dossierSucces, setDossierSucces] = useState("");
 
   // Sélections
   const [patientActif, setPatientActif] = useState(null);
@@ -103,7 +107,7 @@ const Medecin = ({ user, onLogout }) => {
     patient:request.patient,
     numero:request.dossier,
     etab:request.etablissement || "Établissement non renseigné",
-    niveau:"lecture",
+    niveau:request.isEmergency ? "lecture" : "modification",
     isEmergency:request.isEmergency,
     expiresAt:request.expiresAt,
     motifUrgence:request.isEmergency ? request.motif : "",
@@ -418,6 +422,60 @@ const Medecin = ({ user, onLogout }) => {
       setUrgenceLoading(false);
     }
   };
+  const ouvrirDossierPartage = dossier => {
+    setDossiersModifies({});
+    setDossierErreur("");
+    setDossierSucces("");
+    setDossierActif(dossier);
+    setShowDossierPartage(true);
+  };
+  const enregistrerDossierPartage = async dossier => {
+    const modifications = dossiersModifies[dossier.id];
+    if (!modifications || dossierEnregistrementId !== null) return;
+
+    setDossierEnregistrementId(dossier.id);
+    setDossierErreur("");
+    setDossierSucces("");
+    try {
+      const response = await api.put(`${routes.dossiers}/${dossier.id}`, {
+        allergies: modifications.allergies || null,
+        antecedents: modifications.antecedents || null,
+        diagnostic: modifications.diagnostic || null,
+        notes: modifications.notes || null,
+      });
+      const dossierEnregistre = response?.dossier ?? response?.data?.dossier;
+      if (!dossierEnregistre) {
+        throw new Error("Le serveur n’a pas retourné le dossier mis à jour.");
+      }
+
+      const actualiserDossier = dossierCourant => dossierCourant.id === dossierEnregistre.id
+        ? { ...dossierCourant, ...dossierEnregistre }
+        : dossierCourant;
+      setDossierActif(previous => previous ? {
+        ...previous,
+        dossiers: previous.dossiers.map(actualiserDossier),
+      } : previous);
+      setEnvoyees(previous => previous.map(request => request.id === dossierActif?.id
+        ? {
+            ...request,
+            patientRecord: {
+              ...request.patientRecord,
+              dossiers: request.patientRecord.dossiers.map(actualiserDossier),
+            },
+          }
+        : request));
+      setDossiersModifies(previous => {
+        const remaining = { ...previous };
+        delete remaining[dossier.id];
+        return remaining;
+      });
+      setDossierSucces("Les modifications du dossier ont été enregistrées.");
+    } catch (error) {
+      setDossierErreur(error instanceof Error ? error.message : "Impossible d’enregistrer les modifications du dossier.");
+    } finally {
+      setDossierEnregistrementId(null);
+    }
+  };
   const traiterDemande = async (id, decision, motif="") => {
     try {
       const response = await api.put(`${routes.demandes}/${id}/traiter`, {
@@ -577,7 +635,7 @@ const Medecin = ({ user, onLogout }) => {
                   <div style={{ fontSize:15, fontWeight:800, color:D.slate }}>{p.nom}</div>
                   <div style={{ fontSize:12, color:D.mid, marginTop:2, display:"flex", alignItems:"center", gap:5 }}><Icon name="calendar" size={14} /> {p.ddn ? new Intl.DateTimeFormat("fr-FR").format(new Date(p.ddn)) : "Date de naissance non renseignée"} · <Icon name="phone" size={14} /> {p.tel || "Téléphone non renseigné"}</div>
                   <span style={{ fontFamily:"monospace", fontSize:12, color:col.a, fontWeight:700, display:"block", marginTop:4 }}>{p.dossier}</span>
-                  {patientEstPartage && <Badge label="Dossier partagé · lecture seule" color={D.green} bg={D.greenL} />}
+                  {patientEstPartage && <Badge label="Dossier partagé · dossier médical modifiable" color={D.green} bg={D.greenL} />}
                 </div>
               </div>
               {!patientActif && <Icon name="arrowRight" />}
@@ -756,7 +814,7 @@ const Medecin = ({ user, onLogout }) => {
                   <Td><StatusBadge s={isEmergencyExpired(d, accessClock) ? "expiree" : d.statut} /></Td>
                   <Td>
                     {d.statut==="accordee" && !isEmergencyExpired(d, accessClock)
-                      ? <Btn sm color={D.green} onClick={()=>{ const dp = dossiersPartages.find(x=>x.id===d.id); if(dp){setDossierActif(dp);setShowDossierPartage(true);} }}><Icon name="folder" /> Consulter</Btn>
+                      ? <Btn sm color={D.green} onClick={()=>{ const dp = dossiersPartages.find(x=>x.id===d.id); if(dp) ouvrirDossierPartage(dp); }}><Icon name="folder" /> Consulter</Btn>
                       : <span style={{ fontSize:12, color:D.subtle }}>—</span>
                     }
                   </Td>
@@ -792,11 +850,11 @@ const Medecin = ({ user, onLogout }) => {
                 {dp.isEmergency && <Badge label={<><Icon name="warning" size={13} /> Accès d'urgence</>} color="#B91C1C" bg="#FEE2E2" />}
               </div>
             </div>
-            <Btn sm color={col.a} onClick={()=>{setDossierActif(dp);setShowDossierPartage(true);}}><Icon name="folder" /> Ouvrir le dossier</Btn>
+            <Btn sm color={col.a} onClick={()=>ouvrirDossierPartage(dp)}><Icon name="folder" /> Ouvrir le dossier</Btn>
           </div>
           {dp.isEmergency
             ? <Alert type="warning">Accès d'urgence en lecture seule jusqu'au {formatDateTimeLabel(dp.expiresAt)}. Motif : {dp.motifUrgence}</Alert>
-            : <Alert type="success">Accès accordé — dossier accessible en lecture seule jusqu’à révocation.</Alert>}
+            : <Alert type="success">Accès accordé — vous pouvez consulter et modifier le dossier jusqu’à révocation.</Alert>}
         </Card>
       ))}
     </div>
@@ -1104,13 +1162,13 @@ const Medecin = ({ user, onLogout }) => {
       </Modal>
 
       {/* ── MODAL DOSSIER PARTAGÉ ── */}
-      <Modal open={showDossierPartage&&!!dossierActif} onClose={()=>{setShowDossierPartage(false);setDossierActif(null);}} title={<><Icon name="folder" /> {dossierActif?.isEmergency?"Accès d'urgence — Lecture":"Dossier partagé — Lecture"}</>} accent={dossierActif?.isEmergency?"#B91C1C":D.green}>
+      <Modal open={showDossierPartage&&!!dossierActif} onClose={()=>{setShowDossierPartage(false);setDossierActif(null);setDossierErreur("");setDossierSucces("");setDossiersModifies({});}} title={<><Icon name="folder" /> {dossierActif?.isEmergency?"Accès d'urgence — Lecture":"Dossier partagé — Modification"}</>} accent={dossierActif?.isEmergency?"#B91C1C":D.green}>
         {dossierActif && <>
           {dossierActif.isEmergency
             ? <Alert type="warning">Accès d'urgence en lecture seule jusqu'au {formatDateTimeLabel(dossierActif.expiresAt)}. Motif : {dossierActif.motifUrgence}</Alert>
-            : <Alert type="success">Accès accordé · Lecture seule · Jusqu’à révocation</Alert>}
+            : <Alert type="success">Accès accordé · Lecture et modification · Jusqu’à révocation</Alert>}
           <div style={{ background:`linear-gradient(135deg,${D.slate},#0B3352)`, borderRadius:10, padding:"16px 20px", color:"#FFF", marginBottom:18 }}>
-            <div style={{ fontSize:10, opacity:0.6, marginBottom:8, letterSpacing:1 }}>DOSSIER EXTERNE — {dossierActif.niveau==="lecture"?"LECTURE SEULE":"ACCÈS COMPLET"}</div>
+            <div style={{ fontSize:10, opacity:0.6, marginBottom:8, letterSpacing:1 }}>DOSSIER EXTERNE — {dossierActif.niveau==="lecture"?"LECTURE SEULE":"LECTURE ET MODIFICATION"}</div>
             <div className="responsive-grid-2" style={{ display:"grid", gap:14 }}>
               {[{l:"Patient",v:dossierActif.patient},{l:"N° Dossier",v:dossierActif.numero},{l:"Établissement",v:dossierActif.etab},{l:"Niveau d'accès",v:dossierActif.niveau}].map((x,i)=>(
                 <div key={i}><div style={{ fontSize:10, opacity:0.6, marginBottom:3 }}>{x.l}</div><div style={{ fontSize:13, fontWeight:700 }}>{x.v}</div></div>
@@ -1120,12 +1178,37 @@ const Medecin = ({ user, onLogout }) => {
           {dossierActif.dossiers.map((record,index)=>(
             <div key={record.id ?? index} style={{ background:"#FFF7ED", border:"1px solid #FED7AA", borderRadius:10, padding:"14px 16px", marginBottom:16 }}>
               <strong style={{ color:D.slate }}>Dossier médical</strong>
-              {record.allergies && <div style={{ fontSize:13, marginTop:8 }}><strong>Allergies :</strong> {record.allergies}</div>}
-              {record.antecedents && <div style={{ fontSize:13, marginTop:6 }}><strong>Antécédents :</strong> {record.antecedents}</div>}
-              {record.diagnostic && <div style={{ fontSize:13, marginTop:6 }}><strong>Diagnostic :</strong> {record.diagnostic}</div>}
-              {record.notes && <div style={{ fontSize:13, marginTop:6 }}><strong>Notes :</strong> {record.notes}</div>}
+              {dossierActif.isEmergency
+                ? <>
+                    {record.allergies && <div style={{ fontSize:13, marginTop:8 }}><strong>Allergies :</strong> {record.allergies}</div>}
+                    {record.antecedents && <div style={{ fontSize:13, marginTop:6 }}><strong>Antécédents :</strong> {record.antecedents}</div>}
+                    {record.diagnostic && <div style={{ fontSize:13, marginTop:6 }}><strong>Diagnostic :</strong> {record.diagnostic}</div>}
+                    {record.notes && <div style={{ fontSize:13, marginTop:6 }}><strong>Notes :</strong> {record.notes}</div>}
+                  </>
+                : dossiersModifies[record.id]
+                  ? <>
+                      <Textarea label="Allergies" value={dossiersModifies[record.id].allergies ?? ""} onChange={event=>setDossiersModifies(previous=>({...previous,[record.id]:{...previous[record.id],allergies:event.target.value}}))} disabled={dossierEnregistrementId===record.id} />
+                      <Textarea label="Antécédents" value={dossiersModifies[record.id].antecedents ?? ""} onChange={event=>setDossiersModifies(previous=>({...previous,[record.id]:{...previous[record.id],antecedents:event.target.value}}))} disabled={dossierEnregistrementId===record.id} />
+                      <Textarea label="Diagnostic" value={dossiersModifies[record.id].diagnostic ?? ""} onChange={event=>setDossiersModifies(previous=>({...previous,[record.id]:{...previous[record.id],diagnostic:event.target.value}}))} disabled={dossierEnregistrementId===record.id} />
+                      <Textarea label="Notes" value={dossiersModifies[record.id].notes ?? ""} onChange={event=>setDossiersModifies(previous=>({...previous,[record.id]:{...previous[record.id],notes:event.target.value}}))} disabled={dossierEnregistrementId===record.id} />
+                      <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                        <Btn sm color={col.a} onClick={()=>enregistrerDossierPartage(record)} disabled={dossierEnregistrementId!==null}><Icon name="check" /> {dossierEnregistrementId===record.id?"Enregistrement…":"Enregistrer"}</Btn>
+                        <Btn sm variant="ghost" onClick={()=>setDossiersModifies(previous=>{const remaining={...previous};delete remaining[record.id];return remaining;})} disabled={dossierEnregistrementId!==null}>Annuler</Btn>
+                      </div>
+                    </>
+                  : <>
+                      <div style={{ fontSize:13, marginTop:8 }}><strong>Allergies :</strong> {record.allergies || "Non renseignées"}</div>
+                      <div style={{ fontSize:13, marginTop:6 }}><strong>Antécédents :</strong> {record.antecedents || "Non renseignés"}</div>
+                      <div style={{ fontSize:13, marginTop:6 }}><strong>Diagnostic :</strong> {record.diagnostic || "Non renseigné"}</div>
+                      <div style={{ fontSize:13, marginTop:6 }}><strong>Notes :</strong> {record.notes || "Aucune note"}</div>
+                      <div style={{ marginTop:12 }}>
+                        <Btn sm color={col.a} onClick={()=>{setDossierErreur("");setDossierSucces("");setDossiersModifies(previous=>({...previous,[record.id]:{allergies:record.allergies ?? "",antecedents:record.antecedents ?? "",diagnostic:record.diagnostic ?? "",notes:record.notes ?? ""}}));}}><Icon name="edit" /> Modifier ce dossier</Btn>
+                      </div>
+                    </>}
             </div>
           ))}
+          {dossierErreur && <Alert type="error">{dossierErreur}</Alert>}
+          {dossierSucces && <Alert type="success">{dossierSucces}</Alert>}
           <CardTitle><Icon name="file" /> Consultations disponibles</CardTitle>
           {dossierActif.consultations.map((c,i)=>(
             <div key={i} style={{ background:D.bg, borderRadius:10, padding:"14px 16px", marginBottom:10 }}>
@@ -1143,7 +1226,7 @@ const Medecin = ({ user, onLogout }) => {
               <div style={{ fontSize:12, color:D.mid, marginTop:4 }}>{item.posologie || item.details || item.instructions || "—"}</div>
             </div>
           ))}
-          <Alert type="warning">Accès en lecture seule — aucune modification autorisée sur ce dossier partagé.</Alert>
+          {dossierActif.isEmergency && <Alert type="warning">Accès d'urgence en lecture seule — aucune modification autorisée.</Alert>}
         </>}
       </Modal>
     </Layout>

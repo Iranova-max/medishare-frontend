@@ -5,9 +5,9 @@
   justify-content: space-between;
   gap: 12px 24px;
   padding: 12px 24px;
-  border-top: 1px solid #d9ecf7;
-  background: #fff;
-  color: #64748b;
+  border-top: 1px solid var(--theme-border);
+  background: var(--theme-surface-raised);
+  color: var(--theme-text-muted);
   font-size: 12px;
   line-height: 1.5;
   box-sizing: border-box;
@@ -20,7 +20,7 @@
 }
 
 .app-footer a {
-  color: #0369a1;
+  color: #0284c7;
   text-decoration: none;
 }
 

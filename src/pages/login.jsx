@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 import { Btn, Input, Alert } from "../components/UI";
 import Icon from "../components/icons";
-import { ROLE_COLOR } from "../constants/design";
+import { D, ROLE_COLOR } from "../constants/design";
 import LoadingOverlay from "../components/LoadingOverlay";
 import { routes } from "../services/api";
 import "./login.css";
 import Footer from "../components/Footer";
+import ThemeToggle from "../components/ThemeToggle";
 
 const MINIMUM_LOADING_MS = 4000;
 
@@ -237,6 +238,7 @@ const Login = ({ onLogin }) => {
 
   return (
     <div className="login-page">
+    <ThemeToggle className="login-theme-toggle" />
     <main className="login-page-main">
       <div className="login-card">
         <section className="login-illustration" aria-label="MediShare, plateforme de partage de dossiers médicaux">
@@ -289,7 +291,7 @@ const Login = ({ onLogin }) => {
                 </Btn>
               </div>
             </> : <>
-              <p style={{ margin:"-8px 0 18px", fontSize:13, lineHeight:1.6, color:"#475569" }}>
+              <p style={{ margin:"-8px 0 18px", fontSize:13, lineHeight:1.6, color:D.mid }}>
                 Saisissez le code envoyé à <strong>{forgotPasswordEmail}</strong>, puis choisissez un nouveau mot de passe.
               </p>
               <Input
@@ -329,7 +331,7 @@ const Login = ({ onLogin }) => {
             </>}
           </> : <>
             <h2 className="login-form-title">Confirmez votre identité</h2>
-            <p style={{ margin:"-8px 0 18px", fontSize:13, lineHeight:1.6, color:"#475569" }}>
+            <p style={{ margin:"-8px 0 18px", fontSize:13, lineHeight:1.6, color:D.mid }}>
               Un code à 6 chiffres a été envoyé à <strong>{verificationEmail}</strong>. Il est valable pendant 10 minutes.
             </p>
             <Input

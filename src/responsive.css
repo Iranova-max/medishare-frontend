@@ -1,14 +1,45 @@
 :root {
   --font-body: "Montserrat", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-heading: "Plus Jakarta Sans", "Montserrat", system-ui, sans-serif;
+  --theme-page: #f4fbff;
+  --theme-surface: #f4fbff;
+  --theme-surface-raised: #ffffff;
+  --theme-surface-subtle: #edf9ff;
+  --theme-text-strong: #0f172a;
+  --theme-text: #475569;
+  --theme-text-muted: #64748b;
+  --theme-border: #d9ecf7;
+  --theme-info-surface: #e0f2fe;
+  --theme-info-surface-subtle: #f0f9ff;
+  --theme-success-surface: #e0f2fe;
+  --theme-warning-surface: #eaf7ff;
+  --theme-danger-surface: #eff6ff;
+  color-scheme: light;
   font-family: var(--font-body);
   font-size: 16px;
-  color: #334155;
-  background: #f4fbff;
+  color: var(--theme-text);
+  background: var(--theme-page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] {
+  --theme-page: #0b1220;
+  --theme-surface: #111b2b;
+  --theme-surface-raised: #172337;
+  --theme-surface-subtle: #1f2c40;
+  --theme-text-strong: #e5eef8;
+  --theme-text: #c1ccda;
+  --theme-text-muted: #91a0b4;
+  --theme-border: #2a3a50;
+  --theme-info-surface: #123450;
+  --theme-info-surface-subtle: #10283e;
+  --theme-success-surface: #123a45;
+  --theme-warning-surface: #3a321f;
+  --theme-danger-surface: #3b2630;
+  color-scheme: dark;
 }
 
 * {
@@ -43,7 +74,8 @@ body {
 
 body {
   min-height: 100vh;
-  background: linear-gradient(180deg, #f4fbff 0%, #eff9ff 100%);
+  color: var(--theme-text);
+  background: linear-gradient(180deg, var(--theme-page) 0%, var(--theme-surface) 100%);
 }
 
 button,
@@ -108,14 +140,14 @@ svg {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 24px;
-  border-bottom: 1.5px solid #d9ecf7;
-  background: #fff;
+  border-bottom: 1.5px solid var(--theme-border);
+  background: var(--theme-surface-raised);
 }
 
 .app-header-page {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: #334155;
+  color: var(--theme-text-strong);
   font-size: 16px;
   font-weight: 800;
 }
@@ -133,7 +165,7 @@ svg {
 
 .app-header-establishment {
   overflow: hidden;
-  color: #64748b;
+  color: var(--theme-text-muted);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -150,6 +182,72 @@ svg {
 .app-menu-toggle,
 .app-drawer-backdrop {
   display: none;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  min-height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--theme-border);
+  border-radius: 9px;
+  background: var(--theme-surface-raised);
+  color: var(--theme-text-strong);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.theme-toggle:hover {
+  background: var(--theme-info-surface-subtle);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.login-theme-toggle {
+  position: fixed;
+  z-index: 200;
+  top: 14px;
+  right: 14px;
+}
+
+.login-page {
+  color: var(--theme-text);
+  background: linear-gradient(135deg, var(--theme-info-surface) 0%, var(--theme-page) 55%, var(--theme-surface) 100%) !important;
+}
+
+.login-card {
+  background: var(--theme-surface-raised) !important;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18);
+}
+
+.login-form-panel {
+  color: var(--theme-text);
+}
+
+.login-brand-name,
+.login-form-title {
+  color: var(--theme-text-strong) !important;
+}
+
+.login-brand-caption {
+  color: var(--theme-text-muted) !important;
+}
+
+.login-form-panel p {
+  color: var(--theme-text) !important;
+}
+
+.login-form-panel input {
+  background: var(--theme-surface-raised) !important;
+  color: var(--theme-text-strong) !important;
 }
 
 .ui-btn {
@@ -293,6 +391,15 @@ svg {
     justify-content: flex-start;
     gap: 10px;
     padding: 8px 12px;
+  }
+
+  .theme-toggle {
+    min-width: 40px;
+    padding: 8px;
+  }
+
+  .theme-toggle span {
+    display: none;
   }
 
   .app-menu-toggle {

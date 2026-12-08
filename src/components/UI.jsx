@@ -25,13 +25,13 @@ const Btn = ({ children, onClick, variant="primary", sm, full, color, disabled }
 const Input = ({ label, ...p }) => (
   <div style={{ marginBottom:14 }}>
     {label && <label style={{ fontSize:12, fontWeight:700, color:D.slate, display:"block", marginBottom:5 }}>{label}</label>}
-    <input {...p} className={`ui-input ${p.className||""}`} style={{ width:"100%", padding:"10px 13px", border:`1.5px solid ${D.border}`, borderRadius:8, fontSize:13, color:D.slate, background:"#FFF", outline:"none", boxSizing:"border-box", ...p.style }} />
+    <input {...p} className={`ui-input ${p.className||""}`} style={{ width:"100%", padding:"10px 13px", border:`1.5px solid ${D.border}`, borderRadius:8, fontSize:13, color:D.slate, background:D.white, outline:"none", boxSizing:"border-box", ...p.style }} />
   </div>
 );
 const Select = ({ label, options, ...p }) => (
   <div style={{ marginBottom:14 }}>
     {label && <label style={{ fontSize:12, fontWeight:700, color:D.slate, display:"block", marginBottom:5 }}>{label}</label>}
-    <select {...p} className={`ui-input ${p.className||""}`} style={{ width:"100%", padding:"10px 13px", border:`1.5px solid ${D.border}`, borderRadius:8, fontSize:13, color:D.slate, background:"#FFF", outline:"none", boxSizing:"border-box" }}>
+    <select {...p} className={`ui-input ${p.className||""}`} style={{ width:"100%", padding:"10px 13px", border:`1.5px solid ${D.border}`, borderRadius:8, fontSize:13, color:D.slate, background:D.white, outline:"none", boxSizing:"border-box" }}>
       {options.map(o=><option key={o.v ?? o} value={o.v ?? o}>{o.l ?? o}</option>)}
     </select>
   </div>

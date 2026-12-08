@@ -13,6 +13,9 @@ const Infirmier = ({ user, onLogout }) => {
   const [patientsError, setPatientsError] = useState("");
   const [loadingPatients, setLoadingPatients] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [dossiers, setDossiers] = useState([]);
+  const [dossiersError, setDossiersError] = useState("");
+  const [loadingDossiers, setLoadingDossiers] = useState(false);
   const [consultations, setConsultations] = useState([]);
   const [consultationsError, setConsultationsError] = useState("");
   const [loadingConsultations, setLoadingConsultations] = useState(false);
@@ -43,6 +46,29 @@ const Infirmier = ({ user, onLogout }) => {
   useEffect(() => {
     if (!selected?.id) return undefined;
     let cancelled = false;
+    api.get(`${routes.patients}/${selected.id}`)
+      .then(response => {
+        const patient = response?.patient ?? response?.data?.patient;
+        if (!Array.isArray(patient?.dossiers)) {
+          throw new Error("La réponse de l’API ne contient pas les dossiers médicaux du patient.");
+        }
+        if (!cancelled) setDossiers(patient.dossiers);
+      })
+      .catch(error => {
+        if (!cancelled) setDossiersError(error instanceof Error ? error.message : "Impossible de charger le dossier médical.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDossiers(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.id]);
+
+  useEffect(() => {
+    if (!selected?.id) return undefined;
+    let cancelled = false;
     setLoadingConsultations(true);
     setConsultationsError("");
     api.get(routes.consultations, { patient_id:selected.id })
@@ -62,6 +88,12 @@ const Infirmier = ({ user, onLogout }) => {
   }, [selected?.id]);
 
   const filteredPatients = patients.filter(patient => patient.nom.toLowerCase().includes(search.toLowerCase()));
+  const selectPatient = patient => {
+    setSelected(patient);
+    setDossiers([]);
+    setDossiersError("");
+    setLoadingDossiers(Boolean(patient));
+  };
 
   return (
     <Layout role="infirmier" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
@@ -75,18 +107,21 @@ const Infirmier = ({ user, onLogout }) => {
           </Card>
           {patientsError && <p role="alert" style={{ color:D.red }}>{patientsError}</p>}
           {loadingPatients && <p role="status" style={{ color:D.mid }}>Chargement des patients…</p>}
-          {!loadingPatients && !patientsError && filteredPatients.length===0 && <Card><EmptyState icon="folder" text={search ? "Aucun patient ne correspond à cette recherche." : "Aucun patient enregistré dans votre établissement."} /></Card>}
+          {!loadingPatients && !patientsError && filteredPatients.length===0 && <Card><EmptyState icon="folder" text={search ? "Aucun patient ne correspond à cette recherche." : "Aucun patient accessible dans votre établissement."} /></Card>}
           {filteredPatients.map(patient=>{
             const isOpen = selected?.id===patient.id;
+            const isShared = patient.etablissement_id
+              && Number(patient.etablissement_id) !== Number(user.etablissement_id);
             return (
               <Card key={patient.id}>
-                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", cursor:"pointer" }} onClick={()=>setSelected(isOpen?null:patient)}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", cursor:"pointer" }} onClick={()=>selectPatient(isOpen?null:patient)}>
                   <div style={{ display:"flex", gap:14, alignItems:"center" }}>
                     <div style={{ width:46, height:46, borderRadius:"50%", background:D.skySoft, display:"flex", alignItems:"center", justifyContent:"center" }}><Icon name="user" size={22} /></div>
                     <div>
                       <div style={{ fontSize:15, fontWeight:800, color:D.slate }}>{patient.nom}</div>
                       <div style={{ fontSize:12, color:D.mid, display:"flex", alignItems:"center", gap:5 }}><Icon name="calendar" size={14} /> {patient.ddn ? new Intl.DateTimeFormat("fr-FR").format(new Date(patient.ddn)) : "Date de naissance non renseignée"} · <Icon name="phone" size={14} /> {patient.tel || "Téléphone non renseigné"}</div>
                       <span style={{ fontFamily:"monospace", fontSize:12, color:col.a, fontWeight:700, display:"block", marginTop:3 }}>{patient.dossier}</span>
+                      {isShared && <div style={{ marginTop:6 }}><Badge label={`Partagé depuis ${patient.etablissement?.nom || "un autre établissement"}`} color={D.green} bg={D.greenL} /></div>}
                     </div>
                   </div>
                   <div style={{ display:"flex", gap:10, alignItems:"center" }}>
@@ -96,6 +131,20 @@ const Infirmier = ({ user, onLogout }) => {
                 </div>
                 {isOpen && (
                   <div style={{ marginTop:16, borderTop:`1.5px solid ${D.bg}`, paddingTop:16 }}>
+                    <h3 style={{ margin:"0 0 10px", fontSize:14, fontWeight:800, color:D.slate }}>Dossier médical · Lecture seule</h3>
+                    {dossiersError && <p role="alert" style={{ color:D.red }}>{dossiersError}</p>}
+                    {loadingDossiers && <p role="status" style={{ color:D.mid }}>Chargement du dossier médical…</p>}
+                    {!loadingDossiers && !dossiersError && dossiers.length===0 && <EmptyState icon="file" text="Aucun dossier médical enregistré" />}
+                    {dossiers.map((dossier,index)=>(
+                      <div key={dossier.id ?? index} style={{ background:D.bg, borderRadius:10, padding:"14px 16px", marginBottom:10 }}>
+                        <div style={{ fontSize:13, color:D.slate, lineHeight:1.7 }}>
+                          <div><strong>Allergies :</strong> {dossier.allergies || "Non renseignées"}</div>
+                          <div><strong>Antécédents :</strong> {dossier.antecedents || "Non renseignés"}</div>
+                          <div><strong>Diagnostic :</strong> {dossier.diagnostic || "Non renseigné"}</div>
+                          <div><strong>Notes :</strong> {dossier.notes || "Aucune note"}</div>
+                        </div>
+                      </div>
+                    ))}
                     {consultationsError && <p role="alert" style={{ color:D.red }}>{consultationsError}</p>}
                     {loadingConsultations && <p role="status" style={{ color:D.mid }}>Chargement des consultations…</p>}
                     {!loadingConsultations && !consultationsError && consultations.length===0 && <EmptyState icon="file" text="Aucune consultation enregistrée" />}

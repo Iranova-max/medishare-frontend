@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { D, ROLE_COLOR } from "../constants/design";
 import Icon from "./icons";
+import ThemeToggle from "./ThemeToggle";
 import { api, routes } from "../services/api";
 import Footer from "./Footer";
 
@@ -109,6 +110,7 @@ const Layout = ({ role, user, nav, page, setPage, onLogout, children }) => {
             <span className="app-header-brand">MediShare</span>
             <span>{nav.find(n=>n.id===page)?.label}</span>
           </div>
+          <ThemeToggle />
           <div className="app-header-account">
             <span className="app-header-establishment">{user.etab}</span>
             <div style={{ width:32, height:32, borderRadius:"50%", background:col.a, color:"#FFF", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800, flexShrink:0 }}>{user.nom?.charAt(0)}</div>

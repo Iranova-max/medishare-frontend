@@ -74,8 +74,8 @@ export const apiRequest = async (endpoint, options = {}) => {
       body: body === undefined || body === null ? undefined : JSON.stringify(body),
       credentials: "include",
     });
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : "Impossible de joindre le backend.");
+  } catch {
+    throw new Error("Vérifiez votre connexion Internet et réessayez.");
   }
 
   const contentType = response.headers.get("content-type") || "";
@@ -101,6 +101,7 @@ export const routes = {
   etablissements: "/etablissements",
   users: "/users",
   patients: "/patients",
+  dossiers: "/dossiers",
   consultations: "/consultations",
   ordonnances: "/ordonnances",
   examens: "/examens",
@@ -203,7 +204,7 @@ export const normalizeAccessRequests = (payload) => {
         ?? request.demandeur?.etablissement?.nom
         ?? "",
       medecinCible: request.medecin_cible ?? null,
-      niveau: "lecture",
+      niveau: isEmergency ? "lecture" : "modification",
       motif: request.motif_urgence ?? request.message ?? "",
       date: request.created_at ?? "",
       statut: isExpired ? "expiree" : request.statut === "acceptee" ? "accordee" : request.statut === "revoquee" ? "revoquee" : request.statut,
