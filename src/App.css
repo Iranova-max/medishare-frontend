@@ -1,3 +1,4 @@
+/* Styles conservés pour les éléments de démonstration et compteurs de l'interface. */
 .counter {
   font-size: 16px;
   padding: 5px 10px;
@@ -17,6 +18,7 @@
   }
 }
 
+/* Mise en page d'une zone héro avec image de fond et illustrations superposées. */
 .hero {
   position: relative;
 
@@ -56,6 +58,7 @@
   }
 }
 
+/* Centre le contenu de la zone principale et ajuste ses espacements sur écran réduit. */
 #center {
   display: flex;
   flex-direction: column;
@@ -70,6 +73,7 @@
   }
 }
 
+/* Présente côte à côte les étapes ou informations complémentaires. */
 #next-steps {
   display: flex;
   border-top: 1px solid var(--border);
@@ -95,6 +99,7 @@
   }
 }
 
+/* Sépare visuellement le panneau de documentation de ses voisins. */
 #docs {
   border-right: 1px solid var(--border);
 
@@ -104,6 +109,7 @@
   }
 }
 
+/* Aligne les liens et leurs icônes dans la zone des étapes suivantes. */
 #next-steps ul {
   list-style: none;
   padding: 0;
@@ -153,6 +159,7 @@
   }
 }
 
+/* Espace de séparation avec une bordure qui s'adapte aux petits écrans. */
 #spacer {
   height: 88px;
   border-top: 1px solid var(--border);
@@ -161,6 +168,7 @@
   }
 }
 
+/* Repères décoratifs dessinés aux deux extrémités d'une ligne. */
 .ticks {
   position: relative;
   width: 100%;

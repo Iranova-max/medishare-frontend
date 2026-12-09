@@ -7,26 +7,32 @@ import { Btn, Grid2, Grid4, StatCard, Card, Badge, StatusBadge, Input, Select, M
 import { api, normalizeUsers, routes } from "../services/api";
 
 const Admin = ({ user, onLogout }) => {
+  // État de navigation, profil de l'administrateur et comptes de son établissement.
   const [page, setPage] = useState("comptes");
   const [adminProfile, setAdminProfile] = useState(user);
   const [comptes, setComptes] = useState([]);
   const [comptesError, setComptesError] = useState("");
   const [comptesLoading, setComptesLoading] = useState(true);
+  // Chargement séparé du journal d'audit, qui n'est demandé qu'à l'ouverture de sa page.
   const [auditEntries, setAuditEntries] = useState([]);
   const [auditError, setAuditError] = useState("");
   const [auditLoading, setAuditLoading] = useState(false);
+  // État de la fenêtre de création/modification et du compte sélectionné.
   const [showForm, setShowForm] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [formProf, setFormProf] = useState({ nom:"", email:"", role:"medecin", password:"" });
+  // Couleur et liens du menu propres au rôle administrateur.
   const col = ROLE_COLOR.admin;
   const nav = [
     { id:"comptes", label:"Comptes professionnels", icon:"users" },
     { id:"audit",   label:"Journal d'audit",        icon:"audit" },
     { id:"notifications", label:"Notifications",    icon:"bell" },
   ];
+
+  // Récupère le profil connecté puis les comptes limités à son établissement.
   useEffect(() => {
     let cancelled = false;
 
@@ -64,6 +70,7 @@ const Admin = ({ user, onLogout }) => {
 
   const etablissementNom = adminProfile?.etablissement?.nom || adminProfile?.etab || "votre établissement";
 
+  // Charge le journal uniquement quand l'administrateur ouvre l'onglet correspondant.
   useEffect(() => {
     if (page !== "audit") return undefined;
     let cancelled = false;
@@ -89,16 +96,19 @@ const Admin = ({ user, onLogout }) => {
     };
   }, [page]);
 
+  // Affiche les comptes professionnels, leurs statistiques et le formulaire de gestion.
   return (
     <Layout role="admin" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
       {page==="comptes" && (
         <div>
+          {/* Résumé de l'établissement et action d'ouverture du formulaire de compte. */}
           <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
             <div><h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Comptes professionnels</h2><p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{etablissementNom} — {comptes.length} professionnels</p></div>
             <Btn color={col.a} onClick={()=>{setEditingAccount(null);setFormProf({ nom:"", email:"", role:"medecin", password:"" });setFormError("");setShowForm(true);}}><Icon name="plus" /> Nouveau professionnel</Btn>
           </div>
           {comptesError && <p role="alert" style={{ color:D.red, margin:"0 0 12px" }}>Impossible de synchroniser les comptes avec le serveur : {comptesError}</p>}
           {comptesLoading && <p role="status" style={{ color:D.mid }}>Chargement des professionnels…</p>}
+          {/* Indicateurs et cartes des professionnels rattachés à cet établissement. */}
           <Grid4>
             <StatCard icon={<Icon name="doctor" size={22} />} value={comptes.filter(c=>c.role==="medecin").length} label="Médecins" color={D.teal} />
             <StatCard icon={<Icon name="nurse" size={22} />} value={comptes.filter(c=>c.role==="infirmier").length} label="Infirmiers" color={D.amber} />
@@ -138,6 +148,7 @@ const Admin = ({ user, onLogout }) => {
               </Card>
             ))}
           </div>}
+          {/* Modale de création ou modification d'un professionnel, avec mise à jour API. */}
           <Modal open={showForm} onClose={()=>{if (!saving) {setShowForm(false);setEditingAccount(null);}}} title={editingAccount ? "Modifier un professionnel" : "Créer un compte professionnel"} accent={col.a}>
             <Grid2>
               <Input label="Nom complet" value={formProf.nom} onChange={e=>setFormProf({...formProf, nom:e.target.value})} />
@@ -191,6 +202,7 @@ const Admin = ({ user, onLogout }) => {
           </Modal>
         </div>
       )}
+      {/* Journal d'audit des actions effectuées dans l'établissement. */}
       {page==="audit" && (
         <div>
           <h2 style={{ margin:"0 0 6px", fontSize:20, fontWeight:800, color:D.slate }}>Journal d'audit</h2>
@@ -217,6 +229,7 @@ const Admin = ({ user, onLogout }) => {
           </Card>
         </div>
       )}
+      {/* Vue de notifications partagée avec les autres rôles. */}
       {page==="notifications" && <PageNotifications accent={col.a} />}
     </Layout>
   );

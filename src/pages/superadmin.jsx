@@ -6,6 +6,7 @@ import Icon from "../components/icons";
 import { Btn, Grid2, Grid4, StatCard, Card, Badge, StatusBadge, Input, Select, Modal, Th, Td } from "../components/UI";
 import { api, normalizeEtablissements, normalizeUsers, routes } from "../services/api";
 
+// Traductions des codes d'action et des types d'éléments du journal d'audit.
 const auditActionLabels = {
   created: "Création",
   updated: "Modification",
@@ -29,6 +30,7 @@ const auditEntityLabels = {
 };
 
 const AuditJournal = () => {
+  // Résultats paginés, filtres et états de chargement du journal.
   const [entries, setEntries] = useState([]);
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [page, setPage] = useState(1);
@@ -38,6 +40,7 @@ const AuditJournal = () => {
   const [error, setError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
 
+  // Recharge les événements à chaque changement de page, de filtre ou demande d'actualisation.
   useEffect(() => {
     let cancelled = false;
 
@@ -65,6 +68,7 @@ const AuditJournal = () => {
     };
   }, [page, action, entity, reloadCount]);
 
+  // Transforme les horodatages du serveur en dates lisibles en français.
   const formatDate = (value) => {
     if (!value) return "Date inconnue";
     const date = new Date(value);
@@ -73,6 +77,7 @@ const AuditJournal = () => {
       : new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(date);
   };
 
+  // Vue filtrable et paginée de l'historique d'activité de la plateforme.
   return (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:16, marginBottom:20 }}>
@@ -171,6 +176,7 @@ const AuditJournal = () => {
 };
 
 const SuperAdmin = ({ user, onLogout }) => {
+  // Établissements et utilisateurs, ainsi que leurs états de chargement/erreur.
   const [page, setPage] = useState("etablissements");
   const [etabs, setEtabs] = useState([]);
   const [etabsError, setEtabsError] = useState("");
@@ -179,6 +185,7 @@ const SuperAdmin = ({ user, onLogout }) => {
   const [users, setUsers] = useState([]);
   const [usersError, setUsersError] = useState("");
   const [usersLoading, setUsersLoading] = useState(true);
+  // État des fenêtres, enregistrements sélectionnés et données des formulaires.
   const [showEtab, setShowEtab] = useState(false);
   const [editingEtab, setEditingEtab] = useState(null);
   const [etabFormError, setEtabFormError] = useState("");
@@ -188,6 +195,7 @@ const SuperAdmin = ({ user, onLogout }) => {
   const [editForm, setEditForm] = useState({ name:"", email:"", role:"medecin", etablissement_id:"", statut:"actif", password:"" });
   const [formEtab, setFormEtab] = useState({ nom:"", type:"", adresse:"", telephone:"", email:"", statut:"actif" });
   const [formUser, setFormUser] = useState({ nom:"", prenom:"", email:"", role:"medecin", etablissement:"", password:"" });
+  // Présentation et menu du super administrateur.
   const col = ROLE_COLOR.super_admin;
   const nav = [
     { id:"etablissements", label:"Établissements",  icon:"hospital" },
@@ -195,6 +203,8 @@ const SuperAdmin = ({ user, onLogout }) => {
     { id:"audit",          label:"Journal d’audit",  icon:"audit" },
     { id:"notifications",  label:"Notifications",    icon:"bell" },
   ];
+
+  // Charge les établissements et l'ensemble des comptes visibles par le super administrateur.
   useEffect(() => {
     let cancelled = false;
 
@@ -229,12 +239,14 @@ const SuperAdmin = ({ user, onLogout }) => {
     };
   }, []);
 
+  // Ferme le formulaire d'établissement et réinitialise son état d'édition.
   const closeEtabForm = () => {
     setShowEtab(false);
     setEditingEtab(null);
     setEtabFormError("");
   };
 
+  // Valide puis crée ou met à jour un établissement via l'API.
   const handleSaveEtab = async () => {
     if (!formEtab.nom.trim() || !formEtab.adresse.trim() || !formEtab.email.trim()) {
       setEtabFormError("Remplissez le nom, l’adresse et l’email de l’établissement.");
@@ -274,10 +286,13 @@ const SuperAdmin = ({ user, onLogout }) => {
     }
   };
 
+  // Conteneur commun avec une vue sélectionnée parmi les établissements,
+  // les utilisateurs, les notifications et le journal d'audit.
   return (
     <Layout role="super_admin" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
       {page==="etablissements" && (
         <div>
+          {/* Indicateurs et cartes de gestion des établissements de santé. */}
           <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
             <div><h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Établissements de santé</h2><p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{etabs.length} établissements enregistrés</p></div>
             <Btn color={col.a} onClick={()=>{
@@ -341,6 +356,7 @@ const SuperAdmin = ({ user, onLogout }) => {
               </Card>
             ))}
           </div>}
+          {/* Formulaire partagé pour créer ou modifier la fiche d'un établissement. */}
           <Modal open={showEtab || Boolean(editingEtab)} onClose={closeEtabForm} title={editingEtab ? "Modifier un établissement" : "Enregistrer un établissement"} accent={col.a}>
             <Grid2>
               <Input label="Nom de l'établissement" placeholder="Ex: Hôpital de Zone" value={formEtab.nom} onChange={e=>setFormEtab({...formEtab, nom:e.target.value})} />
@@ -362,6 +378,7 @@ const SuperAdmin = ({ user, onLogout }) => {
       )}
       {page==="utilisateurs" && (
         <div>
+          {/* Tableau des comptes globaux, avec actions de statut et d'édition. */}
           <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
             <div><h2 style={{ margin:0, fontSize:20, fontWeight:800, color:D.slate }}>Comptes utilisateurs</h2><p style={{ margin:"4px 0 0", fontSize:13, color:D.mid }}>{users.length} comptes enregistrés</p></div>
             <Btn color={col.a} onClick={()=>setShowUser(true)}><Icon name="plus" /> Nouveau compte</Btn>
@@ -410,6 +427,7 @@ const SuperAdmin = ({ user, onLogout }) => {
               </tbody>
             </table></div>
           </Card>
+          {/* Modale de modification du rôle, de l'établissement ou du statut d'un compte. */}
           <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Modifier le compte utilisateur" accent={col.a}>
             <Grid2>
               <Input label="Nom complet" value={editForm.name} onChange={e=>setEditForm({...editForm,name:e.target.value})} />
@@ -445,6 +463,7 @@ const SuperAdmin = ({ user, onLogout }) => {
               <Btn variant="ghost" onClick={()=>setEditingUser(null)}>Annuler</Btn>
             </div>
           </Modal>
+          {/* Modale de création d'un compte et de son rattachement à un établissement. */}
           <Modal open={showUser} onClose={()=>setShowUser(false)} title="Créer un compte utilisateur" accent={col.a}>
             <Grid2>
               <Input label="Nom" placeholder="Nom de famille" value={formUser.nom} onChange={e=>setFormUser({...formUser, nom:e.target.value})} />
@@ -483,6 +502,7 @@ const SuperAdmin = ({ user, onLogout }) => {
           </Modal>
         </div>
       )}
+      {/* Pages communes aux différents rôles pour les notifications et l'audit. */}
       {page==="notifications" && <PageNotifications accent={col.a} />}
       {page==="audit" && <AuditJournal />}
     </Layout>

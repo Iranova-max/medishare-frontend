@@ -7,6 +7,7 @@ import { Badge, Alert, Card, EmptyState } from "../components/UI";
 import { api, normalizeConsultations, normalizePatients, routes } from "../services/api";
 
 const Infirmier = ({ user, onLogout }) => {
+  // Onglet actif, recherche et données des patients suivis par l'infirmier.
   const [page, setPage] = useState("dossiers");
   const [search, setSearch] = useState("");
   const [patients, setPatients] = useState([]);
@@ -19,12 +20,14 @@ const Infirmier = ({ user, onLogout }) => {
   const [consultations, setConsultations] = useState([]);
   const [consultationsError, setConsultationsError] = useState("");
   const [loadingConsultations, setLoadingConsultations] = useState(false);
+  // Couleur et navigation adaptées au rôle infirmier.
   const col = ROLE_COLOR.infirmier;
   const nav = [
     { id:"dossiers", label:"Dossiers médicaux", icon:"folder" },
     { id:"notifications", label:"Notifications", icon:"bell" },
   ];
 
+  // Charge une seule fois la liste des patients accessibles à l'utilisateur.
   useEffect(() => {
     let cancelled = false;
     api.get(routes.patients)
@@ -43,6 +46,7 @@ const Infirmier = ({ user, onLogout }) => {
     };
   }, []);
 
+  // Quand un patient est ouvert, récupère ses dossiers médicaux en lecture seule.
   useEffect(() => {
     if (!selected?.id) return undefined;
     let cancelled = false;
@@ -66,6 +70,7 @@ const Infirmier = ({ user, onLogout }) => {
     };
   }, [selected?.id]);
 
+  // Charge aussi l'historique des consultations du patient sélectionné.
   useEffect(() => {
     if (!selected?.id) return undefined;
     let cancelled = false;
@@ -87,6 +92,7 @@ const Infirmier = ({ user, onLogout }) => {
     };
   }, [selected?.id]);
 
+  // Filtre les patients par nom et centralise l'ouverture/fermeture d'un dossier.
   const filteredPatients = patients.filter(patient => patient.nom.toLowerCase().includes(search.toLowerCase()));
   const selectPatient = patient => {
     setSelected(patient);
@@ -95,10 +101,12 @@ const Infirmier = ({ user, onLogout }) => {
     setLoadingDossiers(Boolean(patient));
   };
 
+  // Présente la liste filtrable et le détail médical en consultation uniquement.
   return (
     <Layout role="infirmier" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
       {page==="dossiers" && (
         <div>
+          {/* Rappel visible des droits en lecture seule attribués à ce rôle. */}
           <h2 style={{ margin:"0 0 6px", fontSize:20, fontWeight:800, color:D.slate }}>Dossiers médicaux</h2>
           <p style={{ margin:"0 0 14px", fontSize:13, color:D.mid }}>Accès en lecture seule</p>
           <Alert type="warning"><Icon name="warning" size={16} /> En tant qu'infirmier(ère), vous disposez d'un accès en lecture seule. Toute modification est réservée aux médecins.</Alert>
@@ -114,6 +122,7 @@ const Infirmier = ({ user, onLogout }) => {
               && Number(patient.etablissement_id) !== Number(user.etablissement_id);
             return (
               <Card key={patient.id}>
+                {/* Résumé du patient; cliquer dessus affiche ou masque son dossier. */}
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", cursor:"pointer" }} onClick={()=>selectPatient(isOpen?null:patient)}>
                   <div style={{ display:"flex", gap:14, alignItems:"center" }}>
                     <div style={{ width:46, height:46, borderRadius:"50%", background:D.skySoft, display:"flex", alignItems:"center", justifyContent:"center" }}><Icon name="user" size={22} /></div>
@@ -131,6 +140,7 @@ const Infirmier = ({ user, onLogout }) => {
                 </div>
                 {isOpen && (
                   <div style={{ marginTop:16, borderTop:`1.5px solid ${D.bg}`, paddingTop:16 }}>
+                    {/* Détails du dossier puis consultations, sans action de modification. */}
                     <h3 style={{ margin:"0 0 10px", fontSize:14, fontWeight:800, color:D.slate }}>Dossier médical · Lecture seule</h3>
                     {dossiersError && <p role="alert" style={{ color:D.red }}>{dossiersError}</p>}
                     {loadingDossiers && <p role="status" style={{ color:D.mid }}>Chargement du dossier médical…</p>}
@@ -168,6 +178,7 @@ const Infirmier = ({ user, onLogout }) => {
           })}
         </div>
       )}
+      {/* Notifications accessibles à l'infirmier. */}
       {page==="notifications" && <PageNotifications accent={col.a} />}
     </Layout>
   );

@@ -1,3 +1,4 @@
+/* Variables de thème clair, couleurs et familles typographiques globales. */
 :root {
   --text: #475569;
   --text-h: #0f172a;
@@ -30,6 +31,7 @@
   }
 }
 
+/* Remplace les couleurs de base lorsque le système préfère le thème sombre. */
 @media (prefers-color-scheme: dark) {
   :root {
     --text: #9ca3af;
@@ -50,6 +52,7 @@
   }
 }
 
+/* Fond général et conteneur racine de l'application. */
 body {
   margin: 0;
   background: linear-gradient(180deg, #f4fbff 0%, #eff9ff 100%);
@@ -68,6 +71,7 @@ body {
   background: transparent;
 }
 
+/* Styles de base partagés par les titres et textes de contenu. */
 h1,
 h2 {
   font-family: var(--heading);
@@ -97,6 +101,7 @@ p {
   margin: 0;
 }
 
+/* Présentation des extraits de code et compteurs. */
 code,
 .counter {
   font-family: var(--mono);

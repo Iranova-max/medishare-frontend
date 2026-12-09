@@ -14,6 +14,7 @@ const formatDateLabel = value => {
     : new Intl.DateTimeFormat("fr-FR", { dateStyle:"short" }).format(date);
 };
 
+// Variante avec date et heure, utilisée pour indiquer l'expiration des accès urgents.
 const formatDateTimeLabel = value => {
   if (!value) return "—";
   const date = new Date(value);
@@ -22,12 +23,14 @@ const formatDateTimeLabel = value => {
     : new Intl.DateTimeFormat("fr-FR", { dateStyle:"short", timeStyle:"short" }).format(date);
 };
 
+// Un accès d'urgence est expiré si sa date manque, est invalide ou est dépassée.
 const isEmergencyExpired = (request, now) => {
   if (!request?.isEmergency) return false;
   const expiration = Date.parse(request.expiresAt ?? "");
   return !Number.isFinite(expiration) || expiration <= now;
 };
 
+// Valeurs initiales du formulaire de demande d'accès à un patient externe.
 const createEmptyDemandeForm = () => ({
   nom:"",
   prenom:"",
@@ -40,7 +43,7 @@ const createEmptyDemandeForm = () => ({
 const Medecin = ({ user, onLogout }) => {
   const col = ROLE_COLOR.medecin;
 
-  // États globaux
+  // Page active et données générales : patients, consultations, prescriptions et demandes.
   const [page, setPage] = useState("dashboard");
   const [patients, setPatients] = useState([]);
   const [patientsError, setPatientsError] = useState("");
@@ -63,7 +66,7 @@ const Medecin = ({ user, onLogout }) => {
   const [demandesLoading, setDemandesLoading] = useState(true);
   const [searchPatient, setSearchPatient] = useState("");
 
-  // Modales
+  // Visibilité des fenêtres et état d'enregistrement du dossier partagé.
   const [showNouveauPatient, setShowNouveauPatient] = useState(false);
   const [showConsult, setShowConsult] = useState(false);
   const [showOrdonnance, setShowOrdonnance] = useState(false);
@@ -78,7 +81,7 @@ const Medecin = ({ user, onLogout }) => {
   const [dossierErreur, setDossierErreur] = useState("");
   const [dossierSucces, setDossierSucces] = useState("");
 
-  // Sélections
+  // Éléments sélectionnés dans les pages et modales.
   const [patientActif, setPatientActif] = useState(null);
   const [ongletDossier, setOngletDossier] = useState("consultations");
   const [demandeSelectionnee, setDemandeSelectionnee] = useState(null);
@@ -90,7 +93,7 @@ const Medecin = ({ user, onLogout }) => {
   const [urgenceLoading, setUrgenceLoading] = useState(false);
   const [accessClock, setAccessClock] = useState(0);
 
-  // Formulaires
+  // Valeurs saisies dans les formulaires de soins et d'accès externe.
   const [formPatient, setFormPatient] = useState({ nom:"", prenom:"", ddn:"", sexe:"", tel:"", adresse:"" });
   const [formConsult, setFormConsult] = useState({ motif:"", diagnostic:"", traitement:"", obs:"" });
   const [formOrdonnance, setFormOrdonnance] = useState({ medicament:"", posologie:"", duree:"", instructions:"" });
@@ -101,7 +104,9 @@ const Medecin = ({ user, onLogout }) => {
   const [recherchePatientError, setRecherchePatientError] = useState("");
   const [demandeError, setDemandeError] = useState("");
   const [envoiDemandeLoading, setEnvoiDemandeLoading] = useState(false);
+  // Numéro de version qui empêche une ancienne recherche externe d'écraser la plus récente.
   const rechercheExterneVersion = useRef(0);
+  // Convertit une demande d'accès accordée en objet affichable comme dossier partagé.
   const sharedRecordForRequest = request => ({
     id:request.id,
     patient:request.patient,
@@ -116,6 +121,7 @@ const Medecin = ({ user, onLogout }) => {
     ordonnances:request.patientRecord?.ordonnances ?? [],
     examens:request.patientRecord?.examens ?? [],
   });
+  // Dossiers autorisés et non expirés, patient externe sélectionné et médecins correspondants.
   const dossiersPartages = envoyees
     .filter(request => request.statut === "accordee" && !isEmergencyExpired(request, accessClock))
     .map(sharedRecordForRequest);
@@ -126,6 +132,7 @@ const Medecin = ({ user, onLogout }) => {
     doctor => String(doctor.etablissement_id) === String(patientExterneSelectionne?.etablissement_id)
   );
 
+  // Charge la liste initiale des patients, consultations et médecins destinataires.
   useEffect(() => {
     let cancelled = false;
 
@@ -168,6 +175,7 @@ const Medecin = ({ user, onLogout }) => {
     };
   }, []);
 
+  // Charge les demandes reçues ou envoyées selon la page actuellement consultée.
   useEffect(() => {
     let cancelled = false;
     const loadReceived = ["dashboard", "demandesRecues"].includes(page);
@@ -208,6 +216,7 @@ const Medecin = ({ user, onLogout }) => {
     };
   }, [page]);
 
+  // Programme la mise à jour automatique lorsque le prochain accès d'urgence expire.
   useEffect(() => {
     const expirations = envoyees
       .filter(request => request.isEmergency && request.expiresAt)
@@ -227,6 +236,7 @@ const Medecin = ({ user, onLogout }) => {
     return () => window.clearTimeout(timer);
   }, [envoyees, accessClock]);
 
+  // Ferme automatiquement le détail d'un dossier d'urgence à son expiration.
   useEffect(() => {
     if (!dossierActif?.isEmergency || !dossierActif.expiresAt) return undefined;
     const delay = Date.parse(dossierActif.expiresAt) - Date.now();
@@ -237,6 +247,7 @@ const Medecin = ({ user, onLogout }) => {
     return () => window.clearTimeout(timer);
   }, [dossierActif]);
 
+  // Charge les ordonnances du patient sélectionné et les recharge après une création.
   useEffect(() => {
     if (!patientActif?.id) {
       return undefined;
@@ -261,6 +272,7 @@ const Medecin = ({ user, onLogout }) => {
     };
   }, [patientActif?.id, ordonnanceReload]);
 
+  // Charge les examens associés au patient sélectionné.
   useEffect(() => {
     if (!patientActif?.id) return undefined;
     let cancelled = false;
@@ -280,7 +292,7 @@ const Medecin = ({ user, onLogout }) => {
     };
   }, [patientActif?.id]);
 
-  // Nav avec badges dynamiques
+  // Navigation du médecin; les badges reflètent les demandes en attente et accès actifs.
   const nav = [
     { id:"dashboard",       label:"Tableau de bord",    icon:"dashboard" },
     { id:"patients",        label:"Patients & Dossiers", icon:"users" },
@@ -290,7 +302,7 @@ const Medecin = ({ user, onLogout }) => {
     { id:"notifications",   label:"Notifications",      icon:"bell" },
   ];
 
-  // ── Helpers ──
+  // Prépare et réinitialise les demandes d'accès à un patient externe.
   const ouvrirDemande = () => {
     setFormDemande(createEmptyDemandeForm());
     setPatientsExternes([]);
@@ -308,6 +320,8 @@ const Medecin = ({ user, onLogout }) => {
     setDemandeError("");
     setShowEnvoyerDemande(false);
   };
+
+  // Toute modification de l'identité invalide la recherche précédente et son résultat.
   const modifierIdentiteDemande = (field, value) => {
     rechercheExterneVersion.current += 1;
     setFormDemande(previous => ({ ...previous, [field]:value, id_dossier:"", medecin_cible_id:"" }));
@@ -315,6 +329,8 @@ const Medecin = ({ user, onLogout }) => {
     setRecherchePatientLoading(false);
     setRecherchePatientError("");
   };
+
+  // Recherche un patient hors établissement avec les informations d'identité saisies.
   const rechercherPatientExterne = async () => {
     const version = ++rechercheExterneVersion.current;
     setRecherchePatientLoading(true);
@@ -346,6 +362,8 @@ const Medecin = ({ user, onLogout }) => {
       if (version === rechercheExterneVersion.current) setRecherchePatientLoading(false);
     }
   };
+
+  // Envoie une demande d'accès standard au médecin responsable du dossier choisi.
   const envoyerDemandeAcces = async () => {
     if (!formDemande.id_dossier || !formDemande.medecin_cible_id || !formDemande.motif.trim()) return;
 
@@ -368,6 +386,8 @@ const Medecin = ({ user, onLogout }) => {
       setEnvoiDemandeLoading(false);
     }
   };
+
+  // Ouvre ou ferme le formulaire d'accès d'urgence et réinitialise ses champs.
   const ouvrirAccesUrgence = patient => {
     setPatientUrgence(patient);
     setMotifUrgence("");
@@ -381,6 +401,8 @@ const Medecin = ({ user, onLogout }) => {
     setMotifUrgence("");
     setUrgenceError("");
   };
+
+  // Crée l'accès d'urgence, met à jour les demandes et ouvre le dossier en lecture seule.
   const envoyerAccesUrgence = async () => {
     const motif = motifUrgence.trim();
     if (!patientUrgence?.id_dossier || motif.length < 5) {
@@ -422,6 +444,8 @@ const Medecin = ({ user, onLogout }) => {
       setUrgenceLoading(false);
     }
   };
+
+  // Ouvre le détail d'un dossier partagé et prépare son formulaire de modification.
   const ouvrirDossierPartage = dossier => {
     setDossiersModifies({});
     setDossierErreur("");
@@ -429,6 +453,8 @@ const Medecin = ({ user, onLogout }) => {
     setDossierActif(dossier);
     setShowDossierPartage(true);
   };
+
+  // Enregistre les modifications d'un dossier externe et actualise les vues locales.
   const enregistrerDossierPartage = async dossier => {
     const modifications = dossiersModifies[dossier.id];
     if (!modifications || dossierEnregistrementId !== null) return;
@@ -476,6 +502,8 @@ const Medecin = ({ user, onLogout }) => {
       setDossierEnregistrementId(null);
     }
   };
+
+  // Accepte ou refuse une demande reçue, avec le motif facultatif du refus.
   const traiterDemande = async (id, decision, motif="") => {
     try {
       const response = await api.put(`${routes.demandes}/${id}/traiter`, {
@@ -492,6 +520,8 @@ const Medecin = ({ user, onLogout }) => {
       alert(error instanceof Error ? error.message : "Impossible de traiter la demande d’accès.");
     }
   };
+
+  // Révoque une autorisation précédemment accordée.
   const revoquerAcces = async (id) => {
     try {
       const response = await api.put(`${routes.demandes}/${id}/revoquer`);
@@ -501,10 +531,11 @@ const Medecin = ({ user, onLogout }) => {
       alert(error instanceof Error ? error.message : "Impossible de révoquer cet accès.");
     }
   };
+  // Patients correspondant à la recherche, ou patient seul si une fiche est ouverte.
   const filtresPatients = patients.filter(p=>p.nom.toLowerCase().includes(searchPatient.toLowerCase()));
   const patientsAffiches = patientActif ? [patientActif] : filtresPatients;
 
-  // ── DASHBOARD ──
+  // Tableau de bord : statistiques, demandes en attente, patients récents et activité.
   const Dashboard = () => (
     <div>
       <div style={{ marginBottom:22 }}>
@@ -589,7 +620,7 @@ const Medecin = ({ user, onLogout }) => {
     </div>
   );
 
-  // ── PATIENTS & DOSSIERS ──
+  // Liste des patients et détails médicaux organisés par consultations, ordonnances et examens.
   const PagePatients = () => (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
@@ -720,7 +751,7 @@ const Medecin = ({ user, onLogout }) => {
     </div>
   );
 
-  // ── DEMANDES REÇUES ──
+  // Demandes d'accès à traiter, avec possibilité d'accepter, refuser ou révoquer.
   const PageDemandesRecues = () => (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
@@ -772,7 +803,7 @@ const Medecin = ({ user, onLogout }) => {
     </div>
   );
 
-  // ── DEMANDES ENVOYÉES ──
+  // Historique des demandes externes envoyées et accès aux demandes acceptées.
   const PageDemandesEnvoyees = () => (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
@@ -827,7 +858,7 @@ const Medecin = ({ user, onLogout }) => {
     </div>
   );
 
-  // ── DOSSIERS PARTAGÉS ──
+  // Liste des dossiers partagés accessibles, avec le niveau de droit associé.
   const PageDossiersPartages = () => (
     <div>
       <h2 style={{ margin:"0 0 6px", fontSize:20, fontWeight:800, color:D.slate }}>Dossiers partagés</h2>
@@ -860,7 +891,7 @@ const Medecin = ({ user, onLogout }) => {
     </div>
   );
 
-  // ─────────────────────────────────────────────
+  // Affiche la page choisie et les modales communes aux opérations du médecin.
   return (
     <Layout role="medecin" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
       {page==="dashboard"        && <Dashboard />}
@@ -870,7 +901,7 @@ const Medecin = ({ user, onLogout }) => {
       {page==="dossiersPartages" && <PageDossiersPartages />}
       {page==="notifications"    && <PageNotifications accent={col.a} />}
 
-      {/* ── MODAL NOUVEAU PATIENT ── */}
+      {/* Modale de création d'un patient et de son dossier médical. */}
       <Modal open={showNouveauPatient} onClose={()=>setShowNouveauPatient(false)} title={<><Icon name="folder" /> Créer un nouveau patient</>} accent={col.a}>
         <Alert type="info">Un numéro de dossier unique sera généré automatiquement.</Alert>
         <Grid2>
@@ -910,7 +941,7 @@ const Medecin = ({ user, onLogout }) => {
         </div>
       </Modal>
 
-      {/* ── MODAL NOUVELLE CONSULTATION ── */}
+      {/* Modale de saisie d'une consultation puis d'enregistrement dans le dossier. */}
       <Modal open={showConsult} onClose={()=>setShowConsult(false)} title={<><Icon name="file" /> Nouvelle consultation</>} accent={col.a}>
         {!patientActif?.id && <Select
           label="Patient concerné"
@@ -968,7 +999,7 @@ const Medecin = ({ user, onLogout }) => {
         </div>
       </Modal>
 
-      {/* ── MODAL NOUVELLE ORDONNANCE ── */}
+      {/* Modale de prescription d'un médicament pour le patient actif. */}
       <Modal open={showOrdonnance} onClose={()=>setShowOrdonnance(false)} title={<><Icon name="prescription" /> Nouvelle ordonnance</>} accent={D.green}>
         <Input label="Médicament" placeholder="Ex : Amoxicilline 500 mg" value={formOrdonnance.medicament} onChange={e=>setFormOrdonnance({...formOrdonnance, medicament:e.target.value})} />
         <Textarea label="Posologie" placeholder="Ex : 1 comprimé matin et soir pendant 5 jours" value={formOrdonnance.posologie} onChange={e=>setFormOrdonnance({...formOrdonnance, posologie:e.target.value})} />
@@ -1008,7 +1039,7 @@ const Medecin = ({ user, onLogout }) => {
         </div>
       </Modal>
 
-      {/* ── MODAL NOUVEL EXAMEN ── */}
+      {/* Modale de prescription d'un examen médical lié à une consultation. */}
       <Modal open={showExamen} onClose={()=>setShowExamen(false)} title={<><Icon name="lab" /> Ajouter un examen</>} accent={D.purple}>
         <Input label="Type d'examen" placeholder="Ex : NFS, ECG, Radiographie…" value={formExamen.type} onChange={e=>setFormExamen({...formExamen, type:e.target.value})} />
         <Input label="Date de prescription" type="date" value={formExamen.date} onChange={e=>setFormExamen({...formExamen, date:e.target.value})} />
@@ -1045,7 +1076,7 @@ const Medecin = ({ user, onLogout }) => {
         </div>
       </Modal>
 
-      {/* ── MODAL ENVOYER DEMANDE ── */}
+      {/* Parcours de recherche et de demande d'accès à un dossier d'un autre établissement. */}
       <Modal open={showEnvoyerDemande} onClose={fermerDemande} title={<><Icon name="send" /> Demande d'accès à un dossier externe</>} accent={col.a}>
         <Alert type="info">La recherche porte sur tous les établissements connectés. La demande standard nécessite l'accord du médecin responsable du dossier.</Alert>
         {medecinsCiblesError && <p role="alert" style={{ color:D.red }}>{medecinsCiblesError}</p>}
@@ -1097,7 +1128,7 @@ const Medecin = ({ user, onLogout }) => {
         </div>
       </Modal>
 
-      {/* ── MODAL ACCÈS D'URGENCE ── */}
+      {/* Modale d'accès urgent, soumis à un motif et limité dans le temps/en lecture seule. */}
       <Modal open={showAccesUrgence} onClose={fermerAccesUrgence} title={<><Icon name="warning" /> Accès d'urgence au dossier</>} accent="#B91C1C">
         <Alert type="warning">
           L'accès est immédiat, en lecture seule et expire automatiquement après 24 heures. Le médecin responsable et l'administrateur de l'établissement seront notifiés; l'accès sera vérifié a posteriori.
@@ -1125,7 +1156,7 @@ const Medecin = ({ user, onLogout }) => {
         </div>
       </Modal>
 
-      {/* ── MODAL DÉTAIL DEMANDE REÇUE ── */}
+      {/* Détail d'une demande reçue et actions selon son statut actuel. */}
       <Modal open={showDetailDemande&&!showRefus} onClose={()=>{setShowDetailDemande(false);setDemandeSelectionnee(null);}} title={<><Icon name="search" /> Détail de la demande reçue</>} accent={col.a}>
         {demandeSelectionnee && <>
           <Grid2>
@@ -1151,7 +1182,7 @@ const Medecin = ({ user, onLogout }) => {
         </>}
       </Modal>
 
-      {/* ── MODAL REFUS ── */}
+      {/* Confirmation du refus avec motif communiqué au médecin demandeur. */}
       <Modal open={showRefus} onClose={()=>{setShowRefus(false);setDemandeSelectionnee(null);}} title={<><Icon name="close" /> Refuser la demande</>} accent={D.red}>
         <Alert type="error">Le médecin demandeur sera notifié du refus avec le motif que vous indiquez.</Alert>
         <Textarea label="Motif du refus (obligatoire)" placeholder="Ex : Informations insuffisantes, patient non reconnu dans notre établissement…" value={motifRefus} onChange={e=>setMotifRefus(e.target.value)} />
@@ -1161,7 +1192,7 @@ const Medecin = ({ user, onLogout }) => {
         </div>
       </Modal>
 
-      {/* ── MODAL DOSSIER PARTAGÉ ── */}
+      {/* Dossier externe : lecture seule en urgence, édition si le partage l'autorise. */}
       <Modal open={showDossierPartage&&!!dossierActif} onClose={()=>{setShowDossierPartage(false);setDossierActif(null);setDossierErreur("");setDossierSucces("");setDossiersModifies({});}} title={<><Icon name="folder" /> {dossierActif?.isEmergency?"Accès d'urgence — Lecture":"Dossier partagé — Modification"}</>} accent={dossierActif?.isEmergency?"#B91C1C":D.green}>
         {dossierActif && <>
           {dossierActif.isEmergency

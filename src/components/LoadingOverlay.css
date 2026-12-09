@@ -1,3 +1,4 @@
+/* Fond fixe et semi-transparent qui bloque visuellement l'écran pendant le chargement. */
 .loading-overlay {
   position: fixed;
   inset: 0;
@@ -10,6 +11,7 @@
   animation: loading-fade-in 180ms ease-out;
 }
 
+/* Carte centrale qui regroupe le logo, l'animation et les textes d'attente. */
 .loading-panel {
   display: flex;
   width: min(100%, 340px);
@@ -25,6 +27,7 @@
   text-align: center;
 }
 
+/* Marque MediShare affichée au-dessus de l'indicateur animé. */
 .loading-mark {
   display: grid;
   width: 44px;
@@ -38,6 +41,7 @@
   font-weight: 900;
 }
 
+/* Indicateur circulaire dont les bordures tournent pendant l'attente. */
 .loading-spinner {
   width: 34px;
   height: 34px;
@@ -48,6 +52,7 @@
   animation: loading-spin 750ms linear infinite;
 }
 
+/* Hiérarchie visuelle du message et du texte d'accompagnement. */
 .loading-panel strong {
   font-size: 15px;
 }
@@ -57,10 +62,12 @@
   font-size: 12px;
 }
 
+/* Transition partagée par les boutons utilitaires utilisés dans l'application. */
 .ui-utility-button {
   transition: transform 160ms ease, box-shadow 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 
+/* Retour visuel au survol et indication de focus au clavier. */
 .ui-utility-button:hover {
   transform: translateY(-1px);
   filter: brightness(1.08);
@@ -72,6 +79,7 @@
   outline-offset: 3px;
 }
 
+/* Rotation de l'indicateur et apparition progressive de la couche de chargement. */
 @keyframes loading-spin {
   to { transform: rotate(360deg); }
 }
@@ -81,6 +89,7 @@
   to { opacity: 1; }
 }
 
+/* Réduit les animations si l'utilisateur préfère limiter les mouvements. */
 @media (prefers-reduced-motion: reduce) {
   .loading-overlay {
     animation: none;

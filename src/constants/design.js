@@ -1,3 +1,4 @@
+// Couleurs, surfaces et textes partagés par les composants et les pages.
 export const D = {
   sky:"#38BDF8",
   skyDark:"#0EA5E9",
@@ -12,6 +13,8 @@ export const D = {
   red:"#3B82F6", redL:"var(--theme-danger-surface)",
   purple:"#38BDF8", purpleL:"var(--theme-info-surface)",
 };
+
+// Couleurs principales associées aux quatre rôles de l'application.
 export const ROLE_COLOR = {
   super_admin:{ p:"#0F172A", a:"#38BDF8", l:"#EAF7FF" },
   admin:      { p:"#0B5EA8", a:"#7DD3FC", l:"#EAF7FF" },

@@ -4,6 +4,7 @@ import Icon from "../components/icons";
 import { Badge, Btn } from "../components/UI";
 import { api, routes } from "../services/api";
 
+// Icône et couleurs utilisées selon le type de notification.
 const CONFIG = {
   demande: { icon:"info", color:"#38BDF8", bg:"#E0F2FE" },
   succes: { icon:"check", color:"#38BDF8", bg:"#E0F2FE" },
@@ -12,10 +13,12 @@ const CONFIG = {
 };
 
 const PageNotifications = ({ accent }) => {
+  // Liste des notifications et états de chargement/erreur du serveur.
   const [notifications, setNotifications] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
+  // Récupère les notifications au montage du composant.
   useEffect(() => {
     let cancelled = false;
     api.get(routes.notifications)
@@ -38,6 +41,7 @@ const PageNotifications = ({ accent }) => {
     };
   }, []);
 
+  // Marque une notification individuelle comme lue puis synchronise le compteur global.
   const markRead = async (notification) => {
     if (notification.lu) return;
     try {
@@ -49,6 +53,7 @@ const PageNotifications = ({ accent }) => {
     }
   };
 
+  // Marque toutes les notifications comme lues et avertit les autres composants.
   const markAllRead = async () => {
     try {
       await api.put(`${routes.notifications}/lire-tout`);
@@ -59,6 +64,7 @@ const PageNotifications = ({ accent }) => {
     }
   };
 
+  // Formate une date valide selon les conventions françaises.
   const formatDate = value => {
     if (!value) return "";
     const date = new Date(value);
@@ -67,8 +73,10 @@ const PageNotifications = ({ accent }) => {
       : new Intl.DateTimeFormat("fr-FR", { dateStyle:"short", timeStyle:"short" }).format(date);
   };
 
+  // Nombre de notifications encore non lues, utilisé dans l'en-tête et le bouton.
   const unreadCount = notifications.filter(notification => !notification.lu).length;
 
+  // Affiche les notifications, avec un style distinct pour les alertes d'urgence.
   return (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>

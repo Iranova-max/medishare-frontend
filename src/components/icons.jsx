@@ -1,6 +1,9 @@
+// Couleur bleue par défaut des icônes si aucune couleur personnalisée n'est fournie.
 const SKY_ICON = "#38BDF8";
 
+// Bibliothèque d'icônes SVG : les dimensions, le trait et la couleur sont configurables.
 const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }) => {
+  // Propriétés SVG communes à tous les pictogrammes.
   const common = {
     width: size,
     height: size,
@@ -15,7 +18,9 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
     role: "img",
   };
 
+  // Pictogrammes disponibles, sélectionnés par leur nom dans l'interface.
   const glyphs = {
+    // Marque, thème et icônes représentant les rôles professionnels.
     hospital: (
       <svg {...common}>
         <path d="M3 21V8.5L12 3l9 5.5V21" />
@@ -57,6 +62,7 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
         <path d="M9.5 13.5h5" />
       </svg>
     ),
+    // Icônes de navigation et de listes.
     dashboard: (
       <svg {...common}>
         <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -96,6 +102,7 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
         <path d="M10 20a2 2 0 0 0 4 0" />
       </svg>
     ),
+    // Icônes de statut, d'action et de sécurité.
     file: (
       <svg {...common}>
         <path d="M7 3h6l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
@@ -144,6 +151,7 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
         <path d="M8 10V7a4 4 0 1 1 8 0v3" />
       </svg>
     ),
+    // Consultation et suivi des informations de dossier.
     eye: (
       <svg {...common}>
         <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
@@ -192,6 +200,7 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
         <path d="M9 6h6v4h4v6h-4v4H9v-4H5V10h4V6Z" />
       </svg>
     ),
+    // Coordonnées et informations de contact d'un établissement ou d'un patient.
     calendar: (
       <svg {...common}>
         <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -221,6 +230,7 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
         <circle cx="7.5" cy="7.5" r="1" />
       </svg>
     ),
+    // Modification, délais, prescriptions et examens.
     edit: (
       <svg {...common}>
         <path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z" />
@@ -244,6 +254,7 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
         <path d="M7 16h10M9 13h6" />
       </svg>
     ),
+    // Navigation directionnelle et commandes de lecture/actualisation.
     arrowLeft: (
       <svg {...common}>
         <path d="M19 12H5m7 7-7-7 7-7" />
@@ -283,6 +294,7 @@ const Icon = ({ name, size = 16, color = SKY_ICON, strokeWidth = 2, style = {} }
     ),
   };
 
+  // Retourne le pictogramme demandé, ou l'icône établissement si le nom est inconnu.
   return glyphs[name] || glyphs.hospital;
 };
 

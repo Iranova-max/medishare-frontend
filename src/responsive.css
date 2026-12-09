@@ -1,3 +1,4 @@
+/* Variables de couleurs et typographie du thème clair. */
 :root {
   --font-body: "Montserrat", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-heading: "Plus Jakarta Sans", "Montserrat", system-ui, sans-serif;
@@ -25,6 +26,7 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Remplace les variables de thème lorsque l'utilisateur active le mode sombre. */
 :root[data-theme="dark"] {
   --theme-page: #0b1220;
   --theme-surface: #111b2b;
@@ -42,6 +44,7 @@
   color-scheme: dark;
 }
 
+/* Normalise dimensions et styles de base pour les éléments de l'application. */
 * {
   box-sizing: border-box;
 }
@@ -97,11 +100,13 @@ svg {
   max-width: 100%;
 }
 
+/* Disposition principale avec barre latérale, en-tête et zone de page. */
 #root {
   min-height: 100vh;
   text-align: left;
 }
 
+/* Barre latérale fixe et conteneur du contenu principal. */
 .app-shell {
   min-height: 100vh;
   width: 100%;
@@ -130,6 +135,7 @@ svg {
   margin-left: 224px;
 }
 
+/* En-tête persistant et éléments d'identité du compte. */
 .app-header {
   position: sticky;
   z-index: 90;
@@ -179,6 +185,7 @@ svg {
   overflow-wrap: anywhere;
 }
 
+/* Contrôle de thème et harmonisation des boutons/champs communs. */
 .app-menu-toggle,
 .app-drawer-backdrop {
   display: none;
@@ -250,6 +257,7 @@ svg {
   color: var(--theme-text-strong) !important;
 }
 
+/* Tailles minimales et disposition des composants de formulaire et statistiques. */
 .ui-btn {
   min-height: 44px;
   max-width: 100%;
@@ -302,6 +310,7 @@ svg {
   font-size: clamp(22px, 6vw, 28px) !important;
 }
 
+/* Dimensions des fenêtres modales et de leurs zones de titre/contenu. */
 .ui-modal-backdrop {
   padding: 2.5vw !important;
 }
@@ -329,6 +338,7 @@ svg {
   padding: 16px !important;
 }
 
+/* Défilement horizontal des tableaux et disposition des en-têtes de page. */
 .table-scroll {
   width: 100%;
   max-width: 100%;
@@ -360,6 +370,7 @@ svg {
   flex: 0 1 auto;
 }
 
+/* Ajustements du menu latéral, de l'en-tête et des pages sur téléphones. */
 @media (max-width: 767px) {
   .app-sidebar {
     width: min(84vw, 300px);
@@ -482,6 +493,7 @@ svg {
   }
 }
 
+/* Boutons pleine largeur et en-têtes empilés sur les petits écrans. */
 @media (max-width: 639px) {
   .ui-btn:not(.ui-btn-full) {
     width: 100% !important;
@@ -497,12 +509,14 @@ svg {
   }
 }
 
+/* Une seule colonne de statistiques sur les écrans les plus étroits. */
 @media (max-width: 359px) {
   .ui-grid-4 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
+/* Deux colonnes dès que l'écran permet des champs plus larges. */
 @media (min-width: 640px) {
   .ui-card {
     padding: 24px;
@@ -535,6 +549,7 @@ svg {
   }
 }
 
+/* Réaffiche la navigation fixe et augmente les marges sur tablette. */
 @media (min-width: 768px) {
   .app-sidebar {
     transform: none;
@@ -545,6 +560,7 @@ svg {
   }
 }
 
+/* Grilles étendues sur trois ou quatre colonnes sur écran large. */
 @media (min-width: 1024px) {
   .ui-grid-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -555,12 +571,14 @@ svg {
   }
 }
 
+/* Ajoute de l'espace autour du contenu sur les grands moniteurs. */
 @media (min-width: 1280px) {
   .app-content {
     padding: 32px;
   }
 }
 
+/* Réduit transitions et défilement animé selon les préférences d'accessibilité. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

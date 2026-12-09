@@ -1,7 +1,10 @@
+// Base de l'API configurable par environnement, avec suppression des slashs finaux.
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "/api").replace(/\/+$/, "");
 
+// Lit le jeton de session utilisé pour authentifier les requêtes.
 const getAuthToken = () => localStorage.getItem("ms_token");
 
+// Enregistre ou supprime le jeton d'authentification dans le navigateur.
 export const setAuthToken = (token) => {
   if (!token) {
     localStorage.removeItem("ms_token");
@@ -10,8 +13,10 @@ export const setAuthToken = (token) => {
   localStorage.setItem("ms_token", token);
 };
 
+// Supprime le jeton d'authentification local.
 export const clearAuthToken = () => localStorage.removeItem("ms_token");
 
+// Restaure le compte enregistré; retourne null si aucune session valide n'est disponible.
 export const getStoredUser = () => {
   try {
     const raw = localStorage.getItem("ms_user");
@@ -21,6 +26,7 @@ export const getStoredUser = () => {
   }
 };
 
+// Enregistre ou supprime les informations du compte connecté.
 export const setStoredUser = (user) => {
   if (!user) {
     localStorage.removeItem("ms_user");
@@ -29,8 +35,10 @@ export const setStoredUser = (user) => {
   localStorage.setItem("ms_user", JSON.stringify(user));
 };
 
+// Supprime les informations utilisateur conservées dans le navigateur.
 export const clearStoredUser = () => localStorage.removeItem("ms_user");
 
+// Construit une URL absolue avec les paramètres de requête fournis.
 const buildUrl = (endpoint, params = {}) => {
   if (/^https?:\/\//i.test(endpoint)) {
     const url = new URL(endpoint);
@@ -50,6 +58,7 @@ const buildUrl = (endpoint, params = {}) => {
   return url.toString();
 };
 
+// Exécute une requête HTTP JSON, ajoute l'authentification et remonte les erreurs API.
 export const apiRequest = async (endpoint, options = {}) => {
   const {
     method = "GET",
@@ -75,6 +84,7 @@ export const apiRequest = async (endpoint, options = {}) => {
       credentials: "include",
     });
   } catch {
+    // Rend les erreurs réseau compréhensibles sans exposer de détails internes du navigateur.
     throw new Error("Vérifiez votre connexion Internet et réessayez.");
   }
 
@@ -89,6 +99,7 @@ export const apiRequest = async (endpoint, options = {}) => {
   return payload;
 };
 
+// Chemins centralisés des endpoints utilisés par les pages du frontend.
 export const routes = {
   auth: {
     login: "/auth/login",
@@ -113,6 +124,7 @@ export const routes = {
   audit: "/audit",
 };
 
+// Vérifie la liste reçue et harmonise les propriétés des comptes utilisateurs.
 export const normalizeUsers = (payload) => {
   const data = payload?.data ?? payload;
   const users = Array.isArray(data) ? data : data?.users ?? data?.utilisateurs;
@@ -129,6 +141,7 @@ export const normalizeUsers = (payload) => {
   }));
 };
 
+// Harmonise les noms de champs des patients renvoyés par les différentes réponses API.
 export const normalizePatients = (payload) => {
   const data = payload?.data ?? payload;
   const patients = Array.isArray(data) ? data : data?.patients;
@@ -147,6 +160,7 @@ export const normalizePatients = (payload) => {
   }));
 };
 
+// Harmonise les consultations pour que les pages consomment une structure uniforme.
 export const normalizeConsultations = (payload) => {
   const data = payload?.data ?? payload;
   const consultations = Array.isArray(data) ? data : data?.consultations;
@@ -164,6 +178,7 @@ export const normalizeConsultations = (payload) => {
   }));
 };
 
+// Convertit les demandes d'accès, leurs droits et leurs éventuelles dates d'expiration.
 export const normalizeAccessRequests = (payload) => {
   const data = payload?.data ?? payload;
   const requests = Array.isArray(data) ? data : data?.demandes;
@@ -212,6 +227,7 @@ export const normalizeAccessRequests = (payload) => {
   });
 };
 
+// Vérifie la présence d'une liste d'établissements dans la réponse.
 export const normalizeEtablissements = (payload) => {
   const data = payload?.data ?? payload;
   const etablissements = Array.isArray(data) ? data : data?.etablissements;
@@ -223,6 +239,7 @@ export const normalizeEtablissements = (payload) => {
   return etablissements;
 };
 
+// Raccourcis HTTP spécialisés qui partagent le même traitement des requêtes.
 export const api = {
   get: (endpoint, params = {}, options = {}) => apiRequest(endpoint, { ...options, method: "GET", params }),
   post: (endpoint, body, options = {}) => apiRequest(endpoint, { ...options, method: "POST", body }),
@@ -236,6 +253,7 @@ export const api = {
   delete: (endpoint, options = {}) => apiRequest(endpoint, { ...options, method: "DELETE" }),
 };
 
+// Tente plusieurs routes de création afin de rester compatible avec les endpoints configurés.
 export const saveWithFallback = async (payload, endpoints, options = {}) => {
   const candidates = [...new Set((endpoints || []).filter(Boolean))];
   if (!candidates.length) {

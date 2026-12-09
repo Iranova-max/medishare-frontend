@@ -1,3 +1,4 @@
+/* Aligne le copyright et les liens sur une même ligne dans les espaces larges. */
 .app-footer {
   display: flex;
   min-height: 56px;
@@ -13,12 +14,14 @@
   box-sizing: border-box;
 }
 
+/* Présente les liens du pied de page avec retour à la ligne si nécessaire. */
 .app-footer nav {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
 }
 
+/* Styles interactifs et focus clavier des liens. */
 .app-footer a {
   color: #0284c7;
   text-decoration: none;
@@ -34,6 +37,7 @@
   outline-offset: 3px;
 }
 
+/* Centre verticalement le contenu de l'écran de connexion au-dessus de son pied de page. */
 .login-page {
   display: flex;
   min-height: 100vh;
@@ -42,6 +46,7 @@
   font-family: system-ui, sans-serif;
 }
 
+/* Zone principale flexible afin de garder le pied de page en bas de l'écran. */
 .login-page-main {
   display: flex;
   flex: 1;
@@ -50,6 +55,7 @@
   padding: 20px;
 }
 
+/* Empile les éléments du pied de page sur les petits écrans. */
 @media (max-width: 520px) {
   .app-footer {
     align-items: flex-start;
