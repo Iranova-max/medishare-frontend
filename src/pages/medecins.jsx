@@ -109,6 +109,7 @@ const Medecin = ({ user, onLogout }) => {
   // Convertit une demande d'accès accordée en objet affichable comme dossier partagé.
   const sharedRecordForRequest = request => ({
     id:request.id,
+    patientId:request.patient_id,
     patient:request.patient,
     numero:request.dossier,
     etab:request.etablissement || "Établissement non renseigné",
@@ -179,7 +180,7 @@ const Medecin = ({ user, onLogout }) => {
   useEffect(() => {
     let cancelled = false;
     const loadReceived = ["dashboard", "demandesRecues"].includes(page);
-    const loadSent = ["dashboard", "demandesEnvoyees", "dossiersPartages"].includes(page);
+    const loadSent = ["dashboard", "patients", "demandesEnvoyees", "dossiersPartages"].includes(page);
 
     if (loadReceived) {
       setDemandesLoading(true);
@@ -536,7 +537,7 @@ const Medecin = ({ user, onLogout }) => {
   const patientsAffiches = patientActif ? [patientActif] : filtresPatients;
 
   // Tableau de bord : statistiques, demandes en attente, patients récents et activité.
-  const Dashboard = () => (
+  const renderDashboard = () => (
     <div>
       <div style={{ marginBottom:22 }}>
         <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:12, flexWrap:"wrap" }}>
@@ -621,7 +622,7 @@ const Medecin = ({ user, onLogout }) => {
   );
 
   // Liste des patients et détails médicaux organisés par consultations, ordonnances et examens.
-  const PagePatients = () => (
+  const renderPatients = () => (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <div>
@@ -649,6 +650,9 @@ const Medecin = ({ user, onLogout }) => {
         const consults = consultations.filter(c=>c.id_patient===p.id);
         const patientOrdonnances = ordonnances.filter(ordonnance=>ordonnance.patient_id===p.id);
         const patientEstPartage = Number(p.etablissement_id) !== Number(user.etablissement_id);
+        const accesDossierModifiable = dossiersPartages.find(access =>
+          String(access.patientId) === String(p.id) && !access.isEmergency
+        );
         const isOpen = patientActif?.id===p.id;
         return (
           <Card key={p.id}>
@@ -666,7 +670,13 @@ const Medecin = ({ user, onLogout }) => {
                   <div style={{ fontSize:15, fontWeight:800, color:D.slate }}>{p.nom}</div>
                   <div style={{ fontSize:12, color:D.mid, marginTop:2, display:"flex", alignItems:"center", gap:5 }}><Icon name="calendar" size={14} /> {p.ddn ? new Intl.DateTimeFormat("fr-FR").format(new Date(p.ddn)) : "Date de naissance non renseignée"} · <Icon name="phone" size={14} /> {p.tel || "Téléphone non renseigné"}</div>
                   <span style={{ fontFamily:"monospace", fontSize:12, color:col.a, fontWeight:700, display:"block", marginTop:4 }}>{p.dossier}</span>
-                  {patientEstPartage && <Badge label="Dossier partagé · dossier médical modifiable" color={D.green} bg={D.greenL} />}
+                  {patientEstPartage && <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginTop:6 }}>
+                    <Badge label="Dossier partagé · dossier médical modifiable" color={D.green} bg={D.greenL} />
+                    {accesDossierModifiable && <Btn sm color={col.a} onClick={event=>{
+                      event.stopPropagation();
+                      ouvrirDossierPartage(accesDossierModifiable);
+                    }}><Icon name="edit" /> Modifier le dossier</Btn>}
+                  </div>}
                 </div>
               </div>
               {!patientActif && <Icon name="arrowRight" />}
@@ -752,7 +762,7 @@ const Medecin = ({ user, onLogout }) => {
   );
 
   // Demandes d'accès à traiter, avec possibilité d'accepter, refuser ou révoquer.
-  const PageDemandesRecues = () => (
+  const renderDemandesRecues = () => (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <div>
@@ -804,7 +814,7 @@ const Medecin = ({ user, onLogout }) => {
   );
 
   // Historique des demandes externes envoyées et accès aux demandes acceptées.
-  const PageDemandesEnvoyees = () => (
+  const renderDemandesEnvoyees = () => (
     <div>
       <div className="responsive-page-header" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
         <div>
@@ -859,7 +869,7 @@ const Medecin = ({ user, onLogout }) => {
   );
 
   // Liste des dossiers partagés accessibles, avec le niveau de droit associé.
-  const PageDossiersPartages = () => (
+  const renderDossiersPartages = () => (
     <div>
       <h2 style={{ margin:"0 0 6px", fontSize:20, fontWeight:800, color:D.slate }}>Dossiers partagés</h2>
       <p style={{ margin:"0 0 20px", fontSize:13, color:D.mid }}>Dossiers auxquels vous avez obtenu l'accès via une demande accordée</p>
@@ -894,11 +904,11 @@ const Medecin = ({ user, onLogout }) => {
   // Affiche la page choisie et les modales communes aux opérations du médecin.
   return (
     <Layout role="medecin" user={user} nav={nav} page={page} setPage={setPage} onLogout={onLogout}>
-      {page==="dashboard"        && <Dashboard />}
-      {page==="patients"         && <PagePatients />}
-      {page==="demandesRecues"   && <PageDemandesRecues />}
-      {page==="demandesEnvoyees" && <PageDemandesEnvoyees />}
-      {page==="dossiersPartages" && <PageDossiersPartages />}
+      {page==="dashboard"        && renderDashboard()}
+      {page==="patients"         && renderPatients()}
+      {page==="demandesRecues"   && renderDemandesRecues()}
+      {page==="demandesEnvoyees" && renderDemandesEnvoyees()}
+      {page==="dossiersPartages" && renderDossiersPartages()}
       {page==="notifications"    && <PageNotifications accent={col.a} />}
 
       {/* Modale de création d'un patient et de son dossier médical. */}
