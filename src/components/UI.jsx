@@ -87,10 +87,10 @@ const EmptyState = ({ icon, text, action, onAction }) => (
 );
 
 // Fenêtre modale conditionnelle avec en-tête fixe, bouton de fermeture et contenu libre.
-const Modal = ({ open, onClose, title, children, accent }) => {
+const Modal = ({ open, onClose, title, children, accent, zIndex=300 }) => {
   if (!open) return null;
   return (
-    <div className="ui-modal-backdrop" style={{ position:"fixed", inset:0, background:"rgba(28,43,58,0.55)", zIndex:300, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+    <div className="ui-modal-backdrop" style={{ position:"fixed", inset:0, background:"rgba(28,43,58,0.55)", zIndex, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
       <div className="ui-modal" style={{ background:D.white, borderRadius:14, width:"100%", maxWidth:540, maxHeight:"88vh", overflow:"auto", boxShadow:"0 20px 60px rgba(28,43,58,0.25)" }}>
         <div className="ui-modal-header" style={{ padding:"18px 24px", borderBottom:`1.5px solid ${D.bg}`, display:"flex", justifyContent:"space-between", alignItems:"center", position:"sticky", top:0, background:D.white, zIndex:1 }}>
           <div className="ui-modal-title" style={{ fontSize:15, fontWeight:800, color:accent||D.slate }}>{title}</div>

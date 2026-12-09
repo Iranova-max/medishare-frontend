@@ -455,6 +455,40 @@ const Medecin = ({ user, onLogout }) => {
     setShowDossierPartage(true);
   };
 
+  const ouvrirCreationPartagee = type => {
+    if (!dossierActif || dossierActif.isEmergency) return;
+
+    setPatientActif({ id:dossierActif.patientId });
+    if (type === "consultation") {
+      setFormConsult({ motif:"", diagnostic:"", traitement:"", obs:"" });
+      setShowConsult(true);
+    } else if (type === "ordonnance") {
+      setFormOrdonnance({ medicament:"", posologie:"", duree:"", instructions:"" });
+      setShowOrdonnance(true);
+    } else if (type === "examen") {
+      setFormExamen({ type:"", date:"", demande:"", commentaires:"" });
+      setShowExamen(true);
+    }
+  };
+
+  const ajouterAuDossierPartage = (collection, record) => {
+    const requestId = dossierActif?.id;
+    if (!requestId) return;
+
+    setDossierActif(previous => previous?.id === requestId
+      ? { ...previous, [collection]:[record, ...(previous[collection] ?? [])] }
+      : previous);
+    setEnvoyees(previous => previous.map(request => request.id === requestId
+      ? {
+          ...request,
+          patientRecord: {
+            ...request.patientRecord,
+            [collection]:[record, ...(request.patientRecord?.[collection] ?? [])],
+          },
+        }
+      : request));
+  };
+
   // Enregistre les modifications d'un dossier externe et actualise les vues locales.
   const enregistrerDossierPartage = async dossier => {
     const modifications = dossiersModifies[dossier.id];
@@ -952,7 +986,7 @@ const Medecin = ({ user, onLogout }) => {
       </Modal>
 
       {/* Modale de saisie d'une consultation puis d'enregistrement dans le dossier. */}
-      <Modal open={showConsult} onClose={()=>setShowConsult(false)} title={<><Icon name="file" /> Nouvelle consultation</>} accent={col.a}>
+      <Modal open={showConsult} onClose={()=>setShowConsult(false)} title={<><Icon name="file" /> Nouvelle consultation</>} accent={col.a} zIndex={showDossierPartage?400:300}>
         {!patientActif?.id && <Select
           label="Patient concerné"
           value=""
@@ -990,15 +1024,9 @@ const Medecin = ({ user, onLogout }) => {
               if (!savedConsultation?.id) {
                 throw new Error("Le serveur n’a pas retourné la consultation enregistrée.");
               }
-              setConsultations(previous => [{
-                id: savedConsultation.id,
-                id_patient: savedConsultation.patient_id,
-                motif: savedConsultation.motif,
-                diagnostic: savedConsultation.diagnostic,
-                traitement: savedConsultation.ordonnance,
-                date: savedConsultation.date_consultation,
-                medecin: user?.nom || "Médecin",
-              }, ...previous]);
+              const consultationForUi = normalizeConsultations({ consultations:[savedConsultation] })[0];
+              setConsultations(previous => [consultationForUi, ...previous]);
+              ajouterAuDossierPartage("consultations", consultationForUi);
               setFormConsult({ motif:"", diagnostic:"", traitement:"", obs:"" });
               setShowConsult(false);
             } catch (error) {
@@ -1010,7 +1038,7 @@ const Medecin = ({ user, onLogout }) => {
       </Modal>
 
       {/* Modale de prescription d'un médicament pour le patient actif. */}
-      <Modal open={showOrdonnance} onClose={()=>setShowOrdonnance(false)} title={<><Icon name="prescription" /> Nouvelle ordonnance</>} accent={D.green}>
+      <Modal open={showOrdonnance} onClose={()=>setShowOrdonnance(false)} title={<><Icon name="prescription" /> Nouvelle ordonnance</>} accent={D.green} zIndex={showDossierPartage?400:300}>
         <Input label="Médicament" placeholder="Ex : Amoxicilline 500 mg" value={formOrdonnance.medicament} onChange={e=>setFormOrdonnance({...formOrdonnance, medicament:e.target.value})} />
         <Textarea label="Posologie" placeholder="Ex : 1 comprimé matin et soir pendant 5 jours" value={formOrdonnance.posologie} onChange={e=>setFormOrdonnance({...formOrdonnance, posologie:e.target.value})} />
         <Input label="Durée" placeholder="Ex : 5 jours" value={formOrdonnance.duree} onChange={e=>setFormOrdonnance({...formOrdonnance, duree:e.target.value})} />
@@ -1038,6 +1066,7 @@ const Medecin = ({ user, onLogout }) => {
                 throw new Error("Le serveur n’a pas retourné l’ordonnance enregistrée.");
               }
               setOrdonnances(previous => [savedOrdonnance, ...previous]);
+              ajouterAuDossierPartage("ordonnances", savedOrdonnance);
               setOrdonnanceReload(previous => previous + 1);
               setFormOrdonnance({ medicament:"", posologie:"", duree:"", instructions:"" });
               setShowOrdonnance(false);
@@ -1050,7 +1079,7 @@ const Medecin = ({ user, onLogout }) => {
       </Modal>
 
       {/* Modale de prescription d'un examen médical lié à une consultation. */}
-      <Modal open={showExamen} onClose={()=>setShowExamen(false)} title={<><Icon name="lab" /> Ajouter un examen</>} accent={D.purple}>
+      <Modal open={showExamen} onClose={()=>setShowExamen(false)} title={<><Icon name="lab" /> Ajouter un examen</>} accent={D.purple} zIndex={showDossierPartage?400:300}>
         <Input label="Type d'examen" placeholder="Ex : NFS, ECG, Radiographie…" value={formExamen.type} onChange={e=>setFormExamen({...formExamen, type:e.target.value})} />
         <Input label="Date de prescription" type="date" value={formExamen.date} onChange={e=>setFormExamen({...formExamen, date:e.target.value})} />
         <Textarea label="Instructions / Demande" placeholder="Ex : À réaliser avant le prochain suivi, avec résultat à déposer dans le dossier…" value={formExamen.demande} onChange={e=>setFormExamen({...formExamen, demande:e.target.value})} />
@@ -1063,7 +1092,12 @@ const Medecin = ({ user, onLogout }) => {
             }
             try {
               if (!patientActif?.id) throw new Error("Sélectionnez un patient avant d’ajouter un examen.");
-              const consultation = consultations.find(item => item.id_patient === patientActif.id);
+              const sourceConsultations = String(dossierActif?.patientId) === String(patientActif.id)
+                ? dossierActif.consultations
+                : consultations;
+              const consultation = sourceConsultations.find(item =>
+                String(item.id_patient ?? item.patient_id) === String(patientActif.id)
+              );
               if (!consultation) throw new Error("Ajoutez une consultation à ce patient avant de prescrire un examen.");
               const response = await api.post(routes.examens, {
                 patient_id: patientActif.id,
@@ -1076,6 +1110,7 @@ const Medecin = ({ user, onLogout }) => {
               const savedExamen = response?.examen ?? response?.data?.examen;
               if (!savedExamen?.id) throw new Error("Le serveur n’a pas retourné l’examen enregistré.");
               setExamens(previous => [savedExamen, ...previous]);
+              ajouterAuDossierPartage("examens", savedExamen);
               setFormExamen({ type:"", date:"", demande:"", commentaires:"" });
               setShowExamen(false);
             } catch (error) {
@@ -1250,6 +1285,12 @@ const Medecin = ({ user, onLogout }) => {
           ))}
           {dossierErreur && <Alert type="error">{dossierErreur}</Alert>}
           {dossierSucces && <Alert type="success">{dossierSucces}</Alert>}
+          {!dossierActif.isEmergency && <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginBottom:18 }}>
+            <Btn sm color={col.a} onClick={()=>ouvrirCreationPartagee("consultation")}><Icon name="plus" /> Nouvelle consultation</Btn>
+            <Btn sm color={D.green} onClick={()=>ouvrirCreationPartagee("ordonnance")}><Icon name="plus" /> Nouvelle ordonnance</Btn>
+            <Btn sm color={D.purple} onClick={()=>ouvrirCreationPartagee("examen")} disabled={dossierActif.consultations.length===0}><Icon name="plus" /> Nouvel examen</Btn>
+          </div>}
+          {!dossierActif.isEmergency && dossierActif.consultations.length===0 && <p style={{ fontSize:12, color:D.mid, marginTop:-10 }}>Ajoutez une consultation avant de pouvoir prescrire un examen.</p>}
           <CardTitle><Icon name="file" /> Consultations disponibles</CardTitle>
           {dossierActif.consultations.map((c,i)=>(
             <div key={i} style={{ background:D.bg, borderRadius:10, padding:"14px 16px", marginBottom:10 }}>
